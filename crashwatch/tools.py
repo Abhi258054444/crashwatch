@@ -12,8 +12,8 @@ import urllib.request
 from . import store
 
 GOOGLE = "https://dl.google.com/dl/cloudsdk/channels/rapid/downloads/google-cloud-cli-596.0.2-darwin-%s.tar.gz"
-# Apple's own Python is too old for Google's tool.
-PYTHON = "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%%2B20261215-%s-apple-darwin-install_only_stripped.tar.gz"
+# Apple's own Python is too old for Google's tool. This is its makers' own server: some networks block GitHub's downloads.
+PYTHON = "https://releases.astral.sh/github/python-build-standalone/releases/download/20261215/cpython-3.13.18%%2B20261215-%s-apple-darwin-install_only_stripped.tar.gz"
 # Address, SHA-256 and size. A new version needs all three.
 FILES = {
     "arm64": [(GOOGLE % "arm", "eed9504e0197f6cd0c49269ddd6118a2dbc0318dcea1aa7596aa108194034be0", 55621367),
@@ -46,7 +46,9 @@ def install(progress, files=None):
         done, total = 0, sum(size for _, _, size in files)
         for url, digest, _ in files:
             archive, found = os.path.join(new, "download"), hashlib.sha256()
-            with urllib.request.urlopen(url, timeout=30) as reply, open(archive, "wb") as f:
+            # The server of the Python files refuses the name that Python sends by itself.
+            request = urllib.request.Request(url, headers={"User-Agent": "download-tool/1.0"})
+            with urllib.request.urlopen(request, timeout=30) as reply, open(archive, "wb") as f:
                 for part in iter(lambda: reply.read(1 << 18), b""):
                     f.write(part)
                     found.update(part)

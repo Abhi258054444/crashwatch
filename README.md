@@ -11,7 +11,7 @@ CrashWatch opens a daily Firebase Crashlytics report in your browser, for your A
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Abhi258054444/crashwatch/main/get.sh | bash
+curl -fsSL https://github.com/Abhi258054444/crashwatch/archive/refs/heads/main.tar.gz | tar -xzO crashwatch-main/get.sh | bash
 ```
 
 This runs a script from the internet. You can [read it first](get.sh). At the end it checks your setup and shows what is still missing.

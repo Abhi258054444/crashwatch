@@ -14,7 +14,7 @@ class ToolsTest(unittest.TestCase):
         p = mock.patch.dict(os.environ, {"CRASHWATCH_HOME": self.data}); p.start(); self.addCleanup(p.stop); served = self.served = dict(GOOD)
         class Files(http.server.BaseHTTPRequestHandler):
             def do_GET(s):
-                body = served.get(s.path); s.send_response(200 if body else 404); s.send_header("Content-Length", str(len(GOOD.get(s.path, b"")))); s.end_headers(); s.wfile.write(body or b"")
+                body = None if "Python-urllib" in s.headers.get("User-Agent", "") else served.get(s.path); s.send_response(200 if body else 404); s.send_header("Content-Length", str(len(GOOD.get(s.path, b"")))); s.end_headers(); s.wfile.write(body or b"")
             def log_message(s, *a): pass
         web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Files); threading.Thread(target=web.serve_forever, daemon=True).start(); self.addCleanup(web.server_close); self.addCleanup(web.shutdown)
         self.files = [("http://127.0.0.1:%d%s" % (web.server_address[1], path), hashlib.sha256(body).hexdigest(), len(body)) for path, body in GOOD.items()]; self.told = []
@@ -43,4 +43,4 @@ class ToolsTest(unittest.TestCase):
         self.assertIn("space", str(e.exception)); self.assertEqual(self.told, [])
     def test_the_real_files(self):
         for arch in ("arm64", "x86_64"):
-            for url, digest, size in tools.FILES[arch]: self.assertRegex(url, r"^https://(dl\.google\.com|github\.com/astral-sh/python-build-standalone)/"); self.assertRegex(digest, "^[0-9a-f]{64}$"); self.assertGreater(size, 2 * 10 ** 7)
+            for url, digest, size in tools.FILES[arch]: self.assertRegex(url, r"^https://(dl\.google\.com|releases\.astral\.sh)/"); self.assertRegex(digest, "^[0-9a-f]{64}$"); self.assertGreater(size, 2 * 10 ** 7)
