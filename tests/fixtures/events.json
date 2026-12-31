@@ -1,0 +1,1591 @@
+[
+ {
+  "events": [
+   {
+    "name": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000001",
+    "platform": "ANDROID",
+    "bundleOrPackage": "com.example.demo",
+    "eventId": "000000000001",
+    "eventTime": "2026-12-27T10:00:00Z",
+    "receivedTime": "2026-12-27T10:00:00Z",
+    "issue": {
+     "id": "00000000000000000000000000000008",
+     "title": "com.android.billingclient:billing@@9.1.0 - com.android.billingclient.api.ProxyBillingActivity.onCreate",
+     "subtitle": "java.lang.NullPointerException - Attempt to invoke virtual method 'android.content.IntentSender android.app.PendingIntent.getIntentSender()' on a null object reference",
+     "errorType": "FATAL",
+     "sampleEvent": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000001"
+    },
+    "device": {
+     "manufacturer": "Demo",
+     "model": "Demo 1",
+     "architecture": "ARM64",
+     "displayName": "Demo (Demo 1)",
+     "marketingName": "Demo 1",
+     "companyName": "Demo",
+     "formFactor": "PHONE"
+    },
+    "memory": {
+     "used": "1000000000",
+     "free": "1000000000"
+    },
+    "storage": {
+     "used": "1000000000",
+     "free": "1000000000"
+    },
+    "operatingSystem": {
+     "displayVersion": "16",
+     "os": "UNKNOWN_OSNAME",
+     "modificationState": "UNMODIFIED",
+     "deviceType": "MOBILE",
+     "displayName": "Unknown (16)"
+    },
+    "version": {
+     "displayVersion": "170.0",
+     "buildVersion": "170",
+     "displayName": "170.0 (170)"
+    },
+    "installationUuid": "000000000001",
+    "crashlyticsSdkVersion": "20.1.0",
+    "appOrientation": "PORTRAIT",
+    "deviceOrientation": "PORTRAIT",
+    "blameFrame": {
+     "line": "34",
+     "file": "com.android.billingclient:billing@@9.1.0",
+     "symbol": "com.android.billingclient.api.ProxyBillingActivity.onCreate",
+     "offset": "34",
+     "library": "com.example.demo",
+     "owner": "SYSTEM",
+     "blamed": true
+    },
+    "exceptions": [
+     {
+      "type": "java.lang.RuntimeException",
+      "exceptionMessage": "Unable to start activity ComponentInfo{com.example.demo/com.android.billingclient.api.ProxyBillingActivity}",
+      "title": "Fatal Exception: java.lang.RuntimeException",
+      "subtitle": "Unable to start activity ComponentInfo{com.example.demo/com.android.billingclient.api.ProxyBillingActivity}",
+      "frames": [
+       {
+        "line": "4318",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread.performLaunchActivity",
+        "offset": "4318",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "4504",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread.handleLaunchActivity",
+        "offset": "4504",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "222",
+        "file": "LaunchActivityItem.java",
+        "symbol": "android.app.servertransaction.LaunchActivityItem.execute",
+        "offset": "222",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "133",
+        "file": "TransactionExecutor.java",
+        "symbol": "android.app.servertransaction.TransactionExecutor.executeNonLifecycleItem",
+        "offset": "133",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "103",
+        "file": "TransactionExecutor.java",
+        "symbol": "android.app.servertransaction.TransactionExecutor.executeTransactionItems",
+        "offset": "103",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "80",
+        "file": "TransactionExecutor.java",
+        "symbol": "android.app.servertransaction.TransactionExecutor.execute",
+        "offset": "80",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "2830",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread$H.handleMessage",
+        "offset": "2830",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "110",
+        "file": "Handler.java",
+        "symbol": "android.os.Handler.dispatchMessage",
+        "offset": "110",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "315",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.dispatchMessage",
+        "offset": "315",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "251",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.loopOnce",
+        "offset": "251",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "349",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.loop",
+        "offset": "349",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "9041",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread.main",
+        "offset": "9041",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "file": "Method.java",
+        "symbol": "java.lang.reflect.Method.invoke",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "593",
+        "file": "RuntimeInit.java",
+        "symbol": "com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run",
+        "offset": "593",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "929",
+        "file": "ZygoteInit.java",
+        "symbol": "com.android.internal.os.ZygoteInit.main",
+        "offset": "929",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       }
+      ]
+     },
+     {
+      "type": "java.lang.NullPointerException",
+      "exceptionMessage": "Attempt to invoke virtual method 'android.content.IntentSender android.app.PendingIntent.getIntentSender()' on a null object reference",
+      "nested": true,
+      "title": "Caused by java.lang.NullPointerException",
+      "subtitle": "Attempt to invoke virtual method 'android.content.IntentSender android.app.PendingIntent.getIntentSender()' on a null object reference",
+      "blamed": true,
+      "frames": [
+       {
+        "line": "34",
+        "file": "com.android.billingclient:billing@@9.1.0",
+        "symbol": "com.android.billingclient.api.ProxyBillingActivity.onCreate",
+        "offset": "34",
+        "library": "com.example.demo",
+        "owner": "SYSTEM",
+        "blamed": true
+       },
+       {
+        "line": "9244",
+        "file": "Activity.java",
+        "symbol": "android.app.Activity.performCreate",
+        "offset": "9244",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "9222",
+        "file": "Activity.java",
+        "symbol": "android.app.Activity.performCreate",
+        "offset": "9222",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "1524",
+        "file": "Instrumentation.java",
+        "symbol": "android.app.Instrumentation.callActivityOnCreate",
+        "offset": "1524",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "4302",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread.performLaunchActivity",
+        "offset": "4302",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "4504",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread.handleLaunchActivity",
+        "offset": "4504",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "222",
+        "file": "LaunchActivityItem.java",
+        "symbol": "android.app.servertransaction.LaunchActivityItem.execute",
+        "offset": "222",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "133",
+        "file": "TransactionExecutor.java",
+        "symbol": "android.app.servertransaction.TransactionExecutor.executeNonLifecycleItem",
+        "offset": "133",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "103",
+        "file": "TransactionExecutor.java",
+        "symbol": "android.app.servertransaction.TransactionExecutor.executeTransactionItems",
+        "offset": "103",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "80",
+        "file": "TransactionExecutor.java",
+        "symbol": "android.app.servertransaction.TransactionExecutor.execute",
+        "offset": "80",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "2830",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread$H.handleMessage",
+        "offset": "2830",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "110",
+        "file": "Handler.java",
+        "symbol": "android.os.Handler.dispatchMessage",
+        "offset": "110",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "315",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.dispatchMessage",
+        "offset": "315",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "251",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.loopOnce",
+        "offset": "251",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "349",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.loop",
+        "offset": "349",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "9041",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread.main",
+        "offset": "9041",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "file": "Method.java",
+        "symbol": "java.lang.reflect.Method.invoke",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "593",
+        "file": "RuntimeInit.java",
+        "symbol": "com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run",
+        "offset": "593",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "929",
+        "file": "ZygoteInit.java",
+        "symbol": "com.android.internal.os.ZygoteInit.main",
+        "offset": "929",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       }
+      ]
+     }
+    ],
+    "processState": "FOREGROUND",
+    "buildStamp": "repositories {\n  system: GIT\n  local_root_path: \"$PROJECT_DIR\"\n  revision: \"0000000000000000000000000000000000000009\"\n}\n",
+    "issueVariant": {
+     "id": "00000000000000000000000000000010"
+    },
+    "crashlyticsSessionId": "000000000001",
+    "breadcrumbs": []
+   }
+  ],
+  "nextPageToken": "demo-token"
+ },
+ {
+  "events": [
+   {
+    "name": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000002",
+    "platform": "ANDROID",
+    "bundleOrPackage": "com.example.demo",
+    "eventId": "000000000001",
+    "eventTime": "2026-12-27T10:01:00Z",
+    "receivedTime": "2026-12-27T10:01:00Z",
+    "issue": {
+     "id": "00000000000000000000000000000011",
+     "title": "android.widget.PopupWindow.alignToAnchor",
+     "subtitle": "java.lang.NullPointerException - Attempt to read from field 'int android.view.ViewGroup$LayoutParams.width' on a null object reference in method 'void android.widget.PopupWindow.alignToAnchor()'",
+     "errorType": "FATAL",
+     "sampleEvent": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000002"
+    },
+    "device": {
+     "manufacturer": "Demo",
+     "model": "Demo 2",
+     "architecture": "ARM64",
+     "displayName": "Demo (Demo 2)",
+     "marketingName": "Demo 2",
+     "companyName": "Demo",
+     "formFactor": "PHONE"
+    },
+    "memory": {
+     "used": "1000000000",
+     "free": "1000000000"
+    },
+    "storage": {
+     "used": "1000000000",
+     "free": "1000000000"
+    },
+    "operatingSystem": {
+     "displayVersion": "17",
+     "os": "UNKNOWN_OSNAME",
+     "modificationState": "UNMODIFIED",
+     "deviceType": "MOBILE",
+     "displayName": "Unknown (17)"
+    },
+    "version": {
+     "displayVersion": "170.0",
+     "buildVersion": "170",
+     "displayName": "170.0 (170)"
+    },
+    "installationUuid": "000000000001",
+    "crashlyticsSdkVersion": "20.1.0",
+    "appOrientation": "PORTRAIT",
+    "deviceOrientation": "PORTRAIT",
+    "breadcrumbs": [
+     {
+      "eventTime": "2026-12-27T09:00:00Z",
+      "title": "step0"
+     },
+     {
+      "eventTime": "2026-12-27T09:01:00Z",
+      "title": "step1",
+      "params": {
+       "screen": "demo"
+      }
+     },
+     {
+      "eventTime": "2026-12-27T09:02:00Z",
+      "title": "step2",
+      "params": {
+       "screen": "demo"
+      }
+     }
+    ],
+    "blameFrame": {
+     "line": "2516",
+     "file": "PopupWindow.java",
+     "symbol": "android.widget.PopupWindow.alignToAnchor",
+     "offset": "2516",
+     "library": "com.example.demo",
+     "owner": "SYSTEM",
+     "blamed": true
+    },
+    "exceptions": [
+     {
+      "type": "java.lang.NullPointerException",
+      "exceptionMessage": "Attempt to read from field 'int android.view.ViewGroup$LayoutParams.width' on a null object reference in method 'void android.widget.PopupWindow.alignToAnchor()'",
+      "title": "Fatal Exception: java.lang.NullPointerException",
+      "subtitle": "Attempt to read from field 'int android.view.ViewGroup$LayoutParams.width' on a null object reference in method 'void android.widget.PopupWindow.alignToAnchor()'",
+      "blamed": true,
+      "frames": [
+       {
+        "line": "2516",
+        "file": "PopupWindow.java",
+        "symbol": "android.widget.PopupWindow.alignToAnchor",
+        "offset": "2516",
+        "library": "com.example.demo",
+        "owner": "SYSTEM",
+        "blamed": true
+       },
+       {
+        "line": "274",
+        "file": "PopupWindow.java",
+        "symbol": "android.widget.PopupWindow.lambda$new$0",
+        "offset": "274",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "file": "PopupWindow.java",
+        "symbol": "android.widget.PopupWindow.$r8$lambda$0x_ylo_rVcDtWMJ6Hi3r2rqQ1EU",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "file": "D8$$SyntheticClass",
+        "symbol": "android.widget.PopupWindow$$ExternalSyntheticLambda1.onLayoutChange",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "26461",
+        "file": "View.java",
+        "symbol": "android.view.View.layout",
+        "offset": "26461",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "6769",
+        "file": "ViewGroup.java",
+        "symbol": "android.view.ViewGroup.layout",
+        "offset": "6769",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "5978",
+        "file": "ViewRootImpl.java",
+        "symbol": "android.view.ViewRootImpl.performLayout",
+        "offset": "5978",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "5001",
+        "file": "ViewRootImpl.java",
+        "symbol": "android.view.ViewRootImpl.performTraversals",
+        "offset": "5001",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "3677",
+        "file": "ViewRootImpl.java",
+        "symbol": "android.view.ViewRootImpl.doTraversal",
+        "offset": "3677",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "11993",
+        "file": "ViewRootImpl.java",
+        "symbol": "android.view.ViewRootImpl$TraversalCallback.onVsync",
+        "offset": "11993",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "1916",
+        "file": "Choreographer.java",
+        "symbol": "android.view.Choreographer$CallbackRecord.run",
+        "offset": "1916",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "1434",
+        "file": "Choreographer.java",
+        "symbol": "android.view.Choreographer.doCallbacks",
+        "offset": "1434",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "1289",
+        "file": "Choreographer.java",
+        "symbol": "android.view.Choreographer.doFrame",
+        "offset": "1289",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "1892",
+        "file": "Choreographer.java",
+        "symbol": "android.view.Choreographer$FrameDisplayEventReceiver.run",
+        "offset": "1892",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "1080",
+        "file": "Handler.java",
+        "symbol": "android.os.Handler.handleCallback",
+        "offset": "1080",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "135",
+        "file": "Handler.java",
+        "symbol": "android.os.Handler.dispatchMessageImpl",
+        "offset": "135",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "126",
+        "file": "Handler.java",
+        "symbol": "android.os.Handler.dispatchMessage",
+        "offset": "126",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "285",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.loopOnce",
+        "offset": "285",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "390",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.loop",
+        "offset": "390",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "9884",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread.main",
+        "offset": "9884",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "file": "Method.java",
+        "symbol": "java.lang.reflect.Method.invoke",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "575",
+        "file": "RuntimeInit.java",
+        "symbol": "com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run",
+        "offset": "575",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "906",
+        "file": "ZygoteInit.java",
+        "symbol": "com.android.internal.os.ZygoteInit.main",
+        "offset": "906",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       }
+      ]
+     }
+    ],
+    "processState": "FOREGROUND",
+    "buildStamp": "repositories {\n  system: GIT\n  local_root_path: \"$PROJECT_DIR\"\n  revision: \"0000000000000000000000000000000000000009\"\n}\n",
+    "issueVariant": {
+     "id": "00000000000000000000000000000012"
+    },
+    "crashlyticsSessionId": "000000000001"
+   }
+  ]
+ },
+ {
+  "events": [
+   {
+    "name": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000003",
+    "platform": "ANDROID",
+    "bundleOrPackage": "com.example.demo",
+    "eventId": "000000000001",
+    "eventTime": "2026-12-27T10:02:00Z",
+    "receivedTime": "2026-12-27T10:02:00Z",
+    "issue": {
+     "id": "00000000000000000000000000000013",
+     "title": "android.os.BinderProxy.transactNative",
+     "subtitle": "android.os.TransactionTooLargeException - data parcel size 903340 bytes",
+     "errorType": "FATAL",
+     "sampleEvent": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000003"
+    },
+    "device": {
+     "manufacturer": "Demo",
+     "model": "Demo 3",
+     "architecture": "ARM64",
+     "displayName": "Demo (Demo 3)",
+     "marketingName": "Demo 3",
+     "companyName": "Demo",
+     "formFactor": "PHONE"
+    },
+    "memory": {
+     "used": "1000000000",
+     "free": "1000000000"
+    },
+    "storage": {
+     "used": "1000000000",
+     "free": "1000000000"
+    },
+    "operatingSystem": {
+     "displayVersion": "15",
+     "os": "UNKNOWN_OSNAME",
+     "modificationState": "UNMODIFIED",
+     "deviceType": "MOBILE",
+     "displayName": "Unknown (15)"
+    },
+    "version": {
+     "displayVersion": "170.0",
+     "buildVersion": "170",
+     "displayName": "170.0 (170)"
+    },
+    "installationUuid": "000000000001",
+    "crashlyticsSdkVersion": "20.1.0",
+    "appOrientation": "PORTRAIT",
+    "deviceOrientation": "PORTRAIT",
+    "breadcrumbs": [
+     {
+      "eventTime": "2026-12-27T09:00:00Z",
+      "title": "step0",
+      "params": {
+       "screen": "demo"
+      }
+     },
+     {
+      "eventTime": "2026-12-27T09:01:00Z",
+      "title": "step1",
+      "params": {
+       "screen": "demo"
+      }
+     },
+     {
+      "eventTime": "2026-12-27T09:02:00Z",
+      "title": "step2",
+      "params": {
+       "screen": "demo"
+      }
+     }
+    ],
+    "blameFrame": {
+     "file": "BinderProxy.java",
+     "symbol": "android.os.BinderProxy.transactNative",
+     "library": "com.example.demo",
+     "owner": "SYSTEM",
+     "blamed": true
+    },
+    "exceptions": [
+     {
+      "type": "java.lang.RuntimeException",
+      "exceptionMessage": "android.os.TransactionTooLargeException: data parcel size 903340 bytes\nBundle stats:\n  android:viewHierarchyState [size=891720]\n    android:views [size=891672]\n      0x7f0a0ce1 [size=889724]\n  androidx.lifecycle.BundlableSavedStateRegistry.key [size=10688]\n    android:support:activity-result [size=2184]\n      KEY_COMPONENT_ACTIVITY_REGISTERED_KEYS [size=1716]\n    android:support:fragments [size=8128]\n      fragment_c881a425-be99-4f9b-8ca4-18e830971520 [size=2448]\n        state [size=2416]\n      fragment_c9005e85-7268-44b7-a46f-eb7282bd73da [size=2440]\n        state [size=2408]\n      fragment_2fce0d1d-144d-4ab3-92ae-2e2eea30bb3b [size=2388]\n        state [size=2356]\nPersistableBundle stats:\n  [null]",
+      "title": "Fatal Exception: java.lang.RuntimeException",
+      "subtitle": "android.os.TransactionTooLargeException: data parcel size 903340 bytes\nBundle stats:\n  android:viewHierarchyState [size=891720]\n    android:views [size=891672]\n      0x7f0a0ce1 [size=889724]\n  androidx.lifecycle.BundlableSavedStateRegistry.key [size=10688]\n    android:support:activity-result [size=2184]\n      KEY_COMPONENT_ACTIVITY_REGISTERED_KEYS [size=1716]\n    android:support:fragments [size=8128]\n      fragment_c881a425-be99-4f9b-8ca4-18e830971520 [size=2448]\n        state [size=2416]\n      fragment_c9005e85-7268-44b7-a46f-eb7282bd73da [size=2440]\n        state [size=2408]\n      fragment_2fce0d1d-144d-4ab3-92ae-2e2eea30bb3b [size=2388]\n        state [size=2356]\nPersistableBundle stats:\n  [null]",
+      "frames": [
+       {
+        "line": "146",
+        "file": "PendingTransactionActions.java",
+        "symbol": "android.app.servertransaction.PendingTransactionActions$StopInfo.run",
+        "offset": "146",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "959",
+        "file": "Handler.java",
+        "symbol": "android.os.Handler.handleCallback",
+        "offset": "959",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "100",
+        "file": "Handler.java",
+        "symbol": "android.os.Handler.dispatchMessage",
+        "offset": "100",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "249",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.loopOnce",
+        "offset": "249",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "337",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.loop",
+        "offset": "337",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "9500",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread.main",
+        "offset": "9500",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "file": "Method.java",
+        "symbol": "java.lang.reflect.Method.invoke",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "636",
+        "file": "RuntimeInit.java",
+        "symbol": "com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run",
+        "offset": "636",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "1005",
+        "file": "ZygoteInit.java",
+        "symbol": "com.android.internal.os.ZygoteInit.main",
+        "offset": "1005",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       }
+      ]
+     },
+     {
+      "type": "android.os.TransactionTooLargeException",
+      "exceptionMessage": "data parcel size 903340 bytes",
+      "nested": true,
+      "title": "Caused by android.os.TransactionTooLargeException",
+      "subtitle": "data parcel size 903340 bytes",
+      "blamed": true,
+      "frames": [
+       {
+        "file": "BinderProxy.java",
+        "symbol": "android.os.BinderProxy.transactNative",
+        "library": "com.example.demo",
+        "owner": "SYSTEM",
+        "blamed": true
+       },
+       {
+        "line": "682",
+        "file": "BinderProxy.java",
+        "symbol": "android.os.BinderProxy.transact",
+        "offset": "682",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "1547",
+        "file": "IActivityClientController.java",
+        "symbol": "android.app.IActivityClientController$Stub$Proxy.activityStopped",
+        "offset": "1547",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "101",
+        "file": "ActivityClient.java",
+        "symbol": "android.app.ActivityClient.activityStopped",
+        "offset": "101",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "135",
+        "file": "PendingTransactionActions.java",
+        "symbol": "android.app.servertransaction.PendingTransactionActions$StopInfo.run",
+        "offset": "135",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "959",
+        "file": "Handler.java",
+        "symbol": "android.os.Handler.handleCallback",
+        "offset": "959",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "100",
+        "file": "Handler.java",
+        "symbol": "android.os.Handler.dispatchMessage",
+        "offset": "100",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "249",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.loopOnce",
+        "offset": "249",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "337",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.loop",
+        "offset": "337",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "9500",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread.main",
+        "offset": "9500",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "file": "Method.java",
+        "symbol": "java.lang.reflect.Method.invoke",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "636",
+        "file": "RuntimeInit.java",
+        "symbol": "com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run",
+        "offset": "636",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "1005",
+        "file": "ZygoteInit.java",
+        "symbol": "com.android.internal.os.ZygoteInit.main",
+        "offset": "1005",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       }
+      ]
+     }
+    ],
+    "processState": "FOREGROUND",
+    "buildStamp": "repositories {\n  system: GIT\n  local_root_path: \"$PROJECT_DIR\"\n  revision: \"0000000000000000000000000000000000000009\"\n}\n",
+    "issueVariant": {
+     "id": "00000000000000000000000000000014"
+    },
+    "crashlyticsSessionId": "000000000001"
+   }
+  ],
+  "nextPageToken": "demo-token"
+ },
+ {
+  "events": [
+   {
+    "name": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000004",
+    "platform": "ANDROID",
+    "bundleOrPackage": "com.example.demo",
+    "eventId": "000000000001",
+    "eventTime": "2026-12-27T10:03:00Z",
+    "receivedTime": "2026-12-27T10:03:00Z",
+    "issue": {
+     "id": "00000000000000000000000000000015",
+     "title": "com.ui.fragment.demo.DemoFragment$17.onClick",
+     "subtitle": "java.lang.NullPointerException - Attempt to invoke virtual method 'boolean java.lang.String.startsWith(java.lang.String)' on a null object reference",
+     "errorType": "FATAL",
+     "sampleEvent": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000004"
+    },
+    "device": {
+     "manufacturer": "Demo",
+     "model": "Demo 4",
+     "architecture": "ARM64",
+     "displayName": "Demo (Demo 4)",
+     "marketingName": "Demo 4",
+     "companyName": "Demo",
+     "formFactor": "PHONE"
+    },
+    "memory": {
+     "used": "1000000000",
+     "free": "1000000000"
+    },
+    "storage": {
+     "used": "1000000000",
+     "free": "1000000000"
+    },
+    "operatingSystem": {
+     "displayVersion": "16",
+     "os": "UNKNOWN_OSNAME",
+     "modificationState": "UNMODIFIED",
+     "deviceType": "MOBILE",
+     "displayName": "Unknown (16)"
+    },
+    "version": {
+     "displayVersion": "170.0",
+     "buildVersion": "170",
+     "displayName": "170.0 (170)"
+    },
+    "installationUuid": "000000000001",
+    "crashlyticsSdkVersion": "20.1.0",
+    "appOrientation": "PORTRAIT",
+    "deviceOrientation": "PORTRAIT",
+    "breadcrumbs": [
+     {
+      "eventTime": "2026-12-27T09:00:00Z",
+      "title": "step0"
+     },
+     {
+      "eventTime": "2026-12-27T09:01:00Z",
+      "title": "step1",
+      "params": {
+       "screen": "demo"
+      }
+     },
+     {
+      "eventTime": "2026-12-27T09:02:00Z",
+      "title": "step2",
+      "params": {
+       "screen": "demo"
+      }
+     }
+    ],
+    "blameFrame": {
+     "line": "1211",
+     "file": "DemoFragment.java",
+     "symbol": "com.ui.fragment.demo.DemoFragment$17.onClick",
+     "offset": "1211",
+     "library": "com.example.demo",
+     "owner": "THIRD_PARTY",
+     "blamed": true
+    },
+    "exceptions": [
+     {
+      "type": "java.lang.NullPointerException",
+      "exceptionMessage": "Attempt to invoke virtual method 'boolean java.lang.String.startsWith(java.lang.String)' on a null object reference",
+      "title": "Fatal Exception: java.lang.NullPointerException",
+      "subtitle": "Attempt to invoke virtual method 'boolean java.lang.String.startsWith(java.lang.String)' on a null object reference",
+      "blamed": true,
+      "frames": [
+       {
+        "line": "1211",
+        "file": "DemoFragment.java",
+        "symbol": "com.ui.fragment.demo.DemoFragment$17.onClick",
+        "offset": "1211",
+        "library": "com.example.demo",
+        "owner": "THIRD_PARTY",
+        "blamed": true
+       },
+       {
+        "line": "8812",
+        "file": "View.java",
+        "symbol": "android.view.View.performClick",
+        "offset": "8812",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "8789",
+        "file": "View.java",
+        "symbol": "android.view.View.performClickInternal",
+        "offset": "8789",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "file": "View.java",
+        "symbol": "android.view.View.-$$Nest$mperformClickInternal",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "33811",
+        "file": "View.java",
+        "symbol": "android.view.View$PerformClick.run",
+        "offset": "33811",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "1070",
+        "file": "Handler.java",
+        "symbol": "android.os.Handler.handleCallback",
+        "offset": "1070",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "125",
+        "file": "Handler.java",
+        "symbol": "android.os.Handler.dispatchMessage",
+        "offset": "125",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "358",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.dispatchMessage",
+        "offset": "358",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "288",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.loopOnce",
+        "offset": "288",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "392",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.loop",
+        "offset": "392",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "10346",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread.main",
+        "offset": "10346",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "file": "Method.java",
+        "symbol": "java.lang.reflect.Method.invoke",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "638",
+        "file": "RuntimeInit.java",
+        "symbol": "com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run",
+        "offset": "638",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "972",
+        "file": "ZygoteInit.java",
+        "symbol": "com.android.internal.os.ZygoteInit.main",
+        "offset": "972",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       }
+      ]
+     }
+    ],
+    "processState": "FOREGROUND",
+    "buildStamp": "repositories {\n  system: GIT\n  local_root_path: \"$PROJECT_DIR\"\n  revision: \"0000000000000000000000000000000000000009\"\n}\n",
+    "issueVariant": {
+     "id": "00000000000000000000000000000016"
+    },
+    "crashlyticsSessionId": "000000000001"
+   }
+  ]
+ },
+ {
+  "events": [
+   {
+    "name": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000005",
+    "platform": "ANDROID",
+    "bundleOrPackage": "com.example.demo",
+    "eventId": "000000000001",
+    "eventTime": "2026-12-27T10:04:00Z",
+    "receivedTime": "2026-12-27T10:04:00Z",
+    "issue": {
+     "id": "00000000000000000000000000000017",
+     "title": "com.core.demo.DemoReceiver.showDemo",
+     "subtitle": "java.lang.IllegalStateException - Existing wake lock uid changed: 10104 to 10191",
+     "errorType": "FATAL",
+     "sampleEvent": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000005"
+    },
+    "device": {
+     "manufacturer": "Demo",
+     "model": "Demo 5",
+     "architecture": "ARM64",
+     "displayName": "Demo (Demo 5)",
+     "marketingName": "Demo 5",
+     "companyName": "Demo",
+     "formFactor": "PHONE"
+    },
+    "memory": {
+     "used": "1000000000",
+     "free": "1000000000"
+    },
+    "storage": {
+     "used": "1000000000",
+     "free": "1000000000"
+    },
+    "operatingSystem": {
+     "displayVersion": "13",
+     "os": "UNKNOWN_OSNAME",
+     "modificationState": "UNMODIFIED",
+     "deviceType": "MOBILE",
+     "displayName": "Unknown (13)"
+    },
+    "version": {
+     "displayVersion": "170.0",
+     "buildVersion": "170",
+     "displayName": "170.0 (170)"
+    },
+    "installationUuid": "000000000001",
+    "crashlyticsSdkVersion": "20.1.0",
+    "appOrientation": "LANDSCAPE",
+    "deviceOrientation": "LANDSCAPE",
+    "blameFrame": {
+     "line": "331",
+     "file": "DemoReceiver.java",
+     "symbol": "com.core.demo.DemoReceiver.showDemo",
+     "offset": "331",
+     "library": "com.example.demo",
+     "owner": "THIRD_PARTY",
+     "blamed": true
+    },
+    "exceptions": [
+     {
+      "type": "java.lang.RuntimeException",
+      "exceptionMessage": "Unable to start receiver com.core.demo.DemoReceiver: java.lang.IllegalStateException: Existing wake lock uid changed: 10104 to 10191",
+      "title": "Fatal Exception: java.lang.RuntimeException",
+      "subtitle": "Unable to start receiver com.core.demo.DemoReceiver: java.lang.IllegalStateException: Existing wake lock uid changed: 10104 to 10191",
+      "frames": [
+       {
+        "line": "4443",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread.handleReceiver",
+        "offset": "4443",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread.-$$Nest$mhandleReceiver",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "2239",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread$H.handleMessage",
+        "offset": "2239",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "106",
+        "file": "Handler.java",
+        "symbol": "android.os.Handler.dispatchMessage",
+        "offset": "106",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "201",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.loopOnce",
+        "offset": "201",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "288",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.loop",
+        "offset": "288",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "8061",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread.main",
+        "offset": "8061",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "file": "Method.java",
+        "symbol": "java.lang.reflect.Method.invoke",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "703",
+        "file": "RuntimeInit.java",
+        "symbol": "com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run",
+        "offset": "703",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "911",
+        "file": "ZygoteInit.java",
+        "symbol": "com.android.internal.os.ZygoteInit.main",
+        "offset": "911",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       }
+      ]
+     },
+     {
+      "type": "java.lang.IllegalStateException",
+      "exceptionMessage": "Existing wake lock uid changed: 10104 to 10191",
+      "nested": true,
+      "title": "Caused by java.lang.IllegalStateException",
+      "subtitle": "Existing wake lock uid changed: 10104 to 10191",
+      "blamed": true,
+      "frames": [
+       {
+        "line": "3047",
+        "file": "Parcel.java",
+        "symbol": "android.os.Parcel.createExceptionOrNull",
+        "offset": "3047",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "3023",
+        "file": "Parcel.java",
+        "symbol": "android.os.Parcel.createException",
+        "offset": "3023",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "3006",
+        "file": "Parcel.java",
+        "symbol": "android.os.Parcel.readException",
+        "offset": "3006",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "2948",
+        "file": "Parcel.java",
+        "symbol": "android.os.Parcel.readException",
+        "offset": "2948",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "3032",
+        "file": "INotificationManager.java",
+        "symbol": "android.app.INotificationManager$Stub$Proxy.enqueueNotificationWithTag",
+        "offset": "3032",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "684",
+        "file": "NotificationManager.java",
+        "symbol": "android.app.NotificationManager.notifyAsUser",
+        "offset": "684",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "634",
+        "file": "NotificationManager.java",
+        "symbol": "android.app.NotificationManager.notify",
+        "offset": "634",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "610",
+        "file": "NotificationManager.java",
+        "symbol": "android.app.NotificationManager.notify",
+        "offset": "610",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "331",
+        "file": "DemoReceiver.java",
+        "symbol": "com.core.demo.DemoReceiver.showDemo",
+        "offset": "331",
+        "library": "com.example.demo",
+        "owner": "THIRD_PARTY",
+        "blamed": true
+       },
+       {
+        "line": "92",
+        "file": "DemoReceiver.java",
+        "symbol": "com.core.demo.DemoReceiver.onReceive",
+        "offset": "92",
+        "library": "com.example.demo",
+        "owner": "THIRD_PARTY"
+       },
+       {
+        "line": "4433",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread.handleReceiver",
+        "offset": "4433",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread.-$$Nest$mhandleReceiver",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "2239",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread$H.handleMessage",
+        "offset": "2239",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "106",
+        "file": "Handler.java",
+        "symbol": "android.os.Handler.dispatchMessage",
+        "offset": "106",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "201",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.loopOnce",
+        "offset": "201",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "288",
+        "file": "Looper.java",
+        "symbol": "android.os.Looper.loop",
+        "offset": "288",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "8061",
+        "file": "ActivityThread.java",
+        "symbol": "android.app.ActivityThread.main",
+        "offset": "8061",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "file": "Method.java",
+        "symbol": "java.lang.reflect.Method.invoke",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "703",
+        "file": "RuntimeInit.java",
+        "symbol": "com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run",
+        "offset": "703",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "911",
+        "file": "ZygoteInit.java",
+        "symbol": "com.android.internal.os.ZygoteInit.main",
+        "offset": "911",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       }
+      ]
+     },
+     {
+      "type": "android.os.RemoteException",
+      "exceptionMessage": "Remote stack trace:\n\tat com.android.server.power.PowerManagerService$WakeLock.updateProperties(PowerManagerService.java:5292)\n\tat com.android.server.power.PowerManagerService.acquireWakeLockInternal(PowerManagerService.java:1581)\n\tat com.android.server.power.PowerManagerService.-$$Nest$macquireWakeLockInternal(PowerManagerService.java:0)\n\tat com.android.server.power.PowerManagerService$BinderService.acquireWakeLock(PowerManagerService.java:5660)\n\tat android.os.PowerManager$WakeLock.acquireLocked(PowerManager.java:2981)\n",
+      "nested": true,
+      "title": "Caused by android.os.RemoteException",
+      "subtitle": "Remote stack trace:\n\tat com.android.server.power.PowerManagerService$WakeLock.updateProperties(PowerManagerService.java:5292)\n\tat com.android.server.power.PowerManagerService.acquireWakeLockInternal(PowerManagerService.java:1581)\n\tat com.android.server.power.PowerManagerService.-$$Nest$macquireWakeLockInternal(PowerManagerService.java:0)\n\tat com.android.server.power.PowerManagerService$BinderService.acquireWakeLock(PowerManagerService.java:5660)\n\tat android.os.PowerManager$WakeLock.acquireLocked(PowerManager.java:2981)\n"
+     }
+    ],
+    "processState": "BACKGROUND",
+    "buildStamp": "repositories {\n  system: GIT\n  local_root_path: \"$PROJECT_DIR\"\n  revision: \"0000000000000000000000000000000000000009\"\n}\n",
+    "issueVariant": {
+     "id": "00000000000000000000000000000018"
+    },
+    "crashlyticsSessionId": "000000000001",
+    "breadcrumbs": []
+   }
+  ]
+ },
+ {
+  "events": [
+   {
+    "name": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000006",
+    "platform": "ANDROID",
+    "bundleOrPackage": "com.example.demo",
+    "eventId": "000000000001",
+    "eventTime": "2026-12-27T10:05:00Z",
+    "receivedTime": "2026-12-27T10:05:00Z",
+    "issue": {
+     "id": "00000000000000000000000000000019",
+     "title": "com.ui.fragment.demo.NEWDemoFragment$265.doAsync",
+     "subtitle": "java.lang.ArrayIndexOutOfBoundsException - length=33; index=33",
+     "errorType": "FATAL",
+     "sampleEvent": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000006"
+    },
+    "device": {
+     "manufacturer": "Demo",
+     "model": "Demo 6",
+     "architecture": "ARM64",
+     "displayName": "Demo (Demo 6)",
+     "marketingName": "Demo 6",
+     "companyName": "Demo",
+     "formFactor": "PHONE"
+    },
+    "memory": {
+     "used": "1000000000",
+     "free": "1000000000"
+    },
+    "storage": {
+     "used": "1000000000",
+     "free": "1000000000"
+    },
+    "operatingSystem": {
+     "displayVersion": "10",
+     "os": "UNKNOWN_OSNAME",
+     "modificationState": "UNMODIFIED",
+     "deviceType": "MOBILE",
+     "displayName": "Unknown (10)"
+    },
+    "version": {
+     "displayVersion": "170.0",
+     "buildVersion": "170",
+     "displayName": "170.0 (170)"
+    },
+    "installationUuid": "000000000001",
+    "crashlyticsSdkVersion": "20.1.0",
+    "appOrientation": "PORTRAIT",
+    "deviceOrientation": "PORTRAIT",
+    "breadcrumbs": [
+     {
+      "eventTime": "2026-12-27T09:00:00Z",
+      "title": "step0"
+     },
+     {
+      "eventTime": "2026-12-27T09:01:00Z",
+      "title": "step1",
+      "params": {
+       "screen": "demo"
+      }
+     },
+     {
+      "eventTime": "2026-12-27T09:02:00Z",
+      "title": "step2",
+      "params": {
+       "screen": "demo"
+      }
+     }
+    ],
+    "blameFrame": {
+     "line": "38420",
+     "file": "NEWDemoFragment.java",
+     "symbol": "com.ui.fragment.demo.NEWDemoFragment$265.doAsync",
+     "offset": "38420",
+     "library": "com.example.demo",
+     "owner": "THIRD_PARTY",
+     "blamed": true
+    },
+    "exceptions": [
+     {
+      "type": "java.lang.ArrayIndexOutOfBoundsException",
+      "exceptionMessage": "length=33; index=33",
+      "title": "Fatal Exception: java.lang.ArrayIndexOutOfBoundsException",
+      "subtitle": "length=33; index=33",
+      "blamed": true,
+      "frames": [
+       {
+        "line": "468",
+        "file": "ArrayList.java",
+        "symbol": "java.util.ArrayList.add",
+        "offset": "468",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       },
+       {
+        "line": "38420",
+        "file": "NEWDemoFragment.java",
+        "symbol": "com.ui.fragment.demo.NEWDemoFragment$265.doAsync",
+        "offset": "38420",
+        "library": "com.example.demo",
+        "owner": "THIRD_PARTY",
+        "blamed": true
+       },
+       {
+        "line": "37999",
+        "file": "NEWDemoFragment.java",
+        "symbol": "com.ui.fragment.demo.NEWDemoFragment$265.doAsync",
+        "offset": "37999",
+        "library": "com.example.demo",
+        "owner": "THIRD_PARTY"
+       },
+       {
+        "line": "91",
+        "file": "AsyncJob.java",
+        "symbol": "com.arasthel.asyncjob.AsyncJob$4.run",
+        "offset": "91",
+        "library": "com.example.demo",
+        "owner": "THIRD_PARTY"
+       },
+       {
+        "line": "919",
+        "file": "Thread.java",
+        "symbol": "java.lang.Thread.run",
+        "offset": "919",
+        "library": "com.example.demo",
+        "owner": "SYSTEM"
+       }
+      ]
+     }
+    ],
+    "processState": "FOREGROUND",
+    "buildStamp": "repositories {\n  system: GIT\n  local_root_path: \"$PROJECT_DIR\"\n  revision: \"0000000000000000000000000000000000000009\"\n}\n",
+    "issueVariant": {
+     "id": "00000000000000000000000000000020"
+    },
+    "crashlyticsSessionId": "000000000001"
+   }
+  ]
+ }
+]

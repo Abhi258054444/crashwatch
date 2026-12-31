@@ -1,0 +1,205 @@
+{
+ "groups": [
+  {
+   "metrics": [
+    {
+     "startTime": "2026-12-23T05:55:55Z",
+     "endTime": "2026-12-30T05:55:55Z",
+     "eventsCount": "3",
+     "impactedUsersCount": "3",
+     "sessionsCount": "3",
+     "impactedSessionsCount": "3",
+     "totalUsersCount": "4000",
+     "totalSessionsCount": "5000",
+     "crashFreeUsersPercentage": 99.925,
+     "crashFreeSessionsPercentage": 99.94
+    }
+   ],
+   "issue": {
+    "id": "00000000000000000000000000000008",
+    "title": "com.android.billingclient:billing@@9.1.0 - com.android.billingclient.api.ProxyBillingActivity.onCreate",
+    "subtitle": "java.lang.NullPointerException - Attempt to invoke virtual method 'android.content.IntentSender android.app.PendingIntent.getIntentSender()' on a null object reference",
+    "errorType": "FATAL",
+    "sampleEvent": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000001",
+    "uri": "https://console.firebase.google.com/v1/appid/project/demo-project/crashlytics/app/1:123456789012:android:0000000000000007/issues/00000000000000000000000000000008?&time=1798005355000:1798610155000&versions=170.0%20(170)",
+    "firstSeenVersion": "159.0",
+    "lastSeenVersion": "170.0",
+    "signals": [
+     {
+      "signal": "SIGNAL_EARLY",
+      "description": "100% of crashes events for this issue happened in the first second of a user's session."
+     }
+    ],
+    "state": "OPEN",
+    "name": "projects/123456789012/apps/1:123456789012:android:0000000000000007/issues/00000000000000000000000000000008"
+   }
+  },
+  {
+   "metrics": [
+    {
+     "startTime": "2026-12-23T05:55:55Z",
+     "endTime": "2026-12-30T05:55:55Z",
+     "eventsCount": "1",
+     "impactedUsersCount": "1",
+     "sessionsCount": "1",
+     "impactedSessionsCount": "1",
+     "totalUsersCount": "4000",
+     "totalSessionsCount": "5000",
+     "crashFreeUsersPercentage": 99.975,
+     "crashFreeSessionsPercentage": 99.98
+    }
+   ],
+   "issue": {
+    "id": "00000000000000000000000000000011",
+    "title": "android.widget.PopupWindow.alignToAnchor",
+    "subtitle": "java.lang.NullPointerException - Attempt to read from field 'int android.view.ViewGroup$LayoutParams.width' on a null object reference in method 'void android.widget.PopupWindow.alignToAnchor()'",
+    "errorType": "FATAL",
+    "sampleEvent": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000002",
+    "uri": "https://console.firebase.google.com/v1/appid/project/demo-project/crashlytics/app/1:123456789012:android:0000000000000007/issues/00000000000000000000000000000011?&time=1798005355000:1798610155000&versions=170.0%20(170)",
+    "firstSeenVersion": "170.0",
+    "lastSeenVersion": "170.0",
+    "signals": [
+     {
+      "signal": "SIGNAL_FRESH",
+      "description": "This issue first appeared 4 days ago."
+     }
+    ],
+    "state": "OPEN",
+    "name": "projects/123456789012/apps/1:123456789012:android:0000000000000007/issues/00000000000000000000000000000011"
+   }
+  },
+  {
+   "metrics": [
+    {
+     "startTime": "2026-12-23T05:55:55Z",
+     "endTime": "2026-12-30T05:55:55Z",
+     "eventsCount": "1",
+     "impactedUsersCount": "1",
+     "sessionsCount": "1",
+     "impactedSessionsCount": "1",
+     "totalUsersCount": "4000",
+     "totalSessionsCount": "5000",
+     "crashFreeUsersPercentage": 99.975,
+     "crashFreeSessionsPercentage": 99.98
+    }
+   ],
+   "issue": {
+    "id": "00000000000000000000000000000013",
+    "title": "android.os.BinderProxy.transactNative",
+    "subtitle": "android.os.TransactionTooLargeException - data parcel size 1072900 bytes",
+    "errorType": "FATAL",
+    "sampleEvent": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000003",
+    "uri": "https://console.firebase.google.com/v1/appid/project/demo-project/crashlytics/app/1:123456789012:android:0000000000000007/issues/00000000000000000000000000000013?&time=1798005355000:1798610155000&versions=170.0%20(170)",
+    "firstSeenVersion": "46.0",
+    "lastSeenVersion": "170.0",
+    "state": "OPEN",
+    "name": "projects/123456789012/apps/1:123456789012:android:0000000000000007/issues/00000000000000000000000000000013"
+   }
+  },
+  {
+   "metrics": [
+    {
+     "startTime": "2026-12-23T05:55:55Z",
+     "endTime": "2026-12-30T05:55:55Z",
+     "eventsCount": "1",
+     "impactedUsersCount": "1",
+     "sessionsCount": "1",
+     "impactedSessionsCount": "1",
+     "totalUsersCount": "4000",
+     "totalSessionsCount": "5000",
+     "crashFreeUsersPercentage": 99.975,
+     "crashFreeSessionsPercentage": 99.98
+    }
+   ],
+   "issue": {
+    "id": "00000000000000000000000000000015",
+    "title": "com.ui.fragment.demo.DemoFragment$17.onClick",
+    "subtitle": "java.lang.NullPointerException - Attempt to invoke virtual method 'boolean java.lang.String.startsWith(java.lang.String)' on a null object reference",
+    "errorType": "FATAL",
+    "sampleEvent": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000004",
+    "uri": "https://console.firebase.google.com/v1/appid/project/demo-project/crashlytics/app/1:123456789012:android:0000000000000007/issues/00000000000000000000000000000015?&time=1798005355000:1798610155000&versions=170.0%20(170)",
+    "firstSeenVersion": "170.0",
+    "lastSeenVersion": "170.0",
+    "signals": [
+     {
+      "signal": "SIGNAL_FRESH",
+      "description": "This issue first appeared 3 days ago."
+     }
+    ],
+    "state": "OPEN",
+    "name": "projects/123456789012/apps/1:123456789012:android:0000000000000007/issues/00000000000000000000000000000015"
+   }
+  },
+  {
+   "metrics": [
+    {
+     "startTime": "2026-12-23T05:55:55Z",
+     "endTime": "2026-12-30T05:55:55Z",
+     "eventsCount": "1",
+     "impactedUsersCount": "1",
+     "sessionsCount": "1",
+     "impactedSessionsCount": "1",
+     "totalUsersCount": "4000",
+     "totalSessionsCount": "5000",
+     "crashFreeUsersPercentage": 99.975,
+     "crashFreeSessionsPercentage": 99.98
+    }
+   ],
+   "issue": {
+    "id": "00000000000000000000000000000017",
+    "title": "com.core.demo.DemoReceiver.showDemo",
+    "subtitle": "java.lang.IllegalStateException - Existing wake lock uid changed: 10104 to 10191",
+    "errorType": "FATAL",
+    "sampleEvent": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000005",
+    "uri": "https://console.firebase.google.com/v1/appid/project/demo-project/crashlytics/app/1:123456789012:android:0000000000000007/issues/00000000000000000000000000000017?&time=1798005355000:1798610155000&versions=170.0%20(170)",
+    "firstSeenVersion": "170.0",
+    "lastSeenVersion": "170.0",
+    "signals": [
+     {
+      "signal": "SIGNAL_FRESH",
+      "description": "This issue first appeared 6 days ago."
+     }
+    ],
+    "state": "OPEN",
+    "name": "projects/123456789012/apps/1:123456789012:android:0000000000000007/issues/00000000000000000000000000000017"
+   }
+  },
+  {
+   "metrics": [
+    {
+     "startTime": "2026-12-23T05:55:55Z",
+     "endTime": "2026-12-30T05:55:55Z",
+     "eventsCount": "1",
+     "impactedUsersCount": "1",
+     "sessionsCount": "1",
+     "impactedSessionsCount": "1",
+     "totalUsersCount": "4000",
+     "totalSessionsCount": "5000",
+     "crashFreeUsersPercentage": 99.975,
+     "crashFreeSessionsPercentage": 99.98
+    }
+   ],
+   "issue": {
+    "id": "00000000000000000000000000000019",
+    "title": "com.ui.fragment.demo.NEWDemoFragment$265.doAsync",
+    "subtitle": "java.lang.ArrayIndexOutOfBoundsException - length=33; index=33",
+    "errorType": "FATAL",
+    "sampleEvent": "projects/123456789012/apps/1:123456789012:android:0000000000000007/events/0000000000000000000000000000000000000006",
+    "uri": "https://console.firebase.google.com/v1/appid/project/demo-project/crashlytics/app/1:123456789012:android:0000000000000007/issues/00000000000000000000000000000019?&time=1798005355000:1798610155000&versions=170.0%20(170)",
+    "firstSeenVersion": "170.0",
+    "lastSeenVersion": "170.0",
+    "signals": [
+     {
+      "signal": "SIGNAL_FRESH",
+      "description": "This issue first appeared 6 days ago."
+     }
+    ],
+    "state": "OPEN",
+    "name": "projects/123456789012/apps/1:123456789012:android:0000000000000007/issues/00000000000000000000000000000019"
+   }
+  }
+ ],
+ "name": "projects/demo-project/apps/1:123456789012:android:0000000000000007/reports/topIssues",
+ "displayName": "Top Issues",
+ "usage": "Returns aggregate metrics, grouped by issue. Issue groups are sorted by event count, in descending order. For mobile apps, only OPEN issues are returned by default unless filter.issue.states is specified (pass OPEN, CLOSED, and MUTED to include all states); eventsCount reflects all processed events (including events without retained payloads), while distinct user and session counts are approximate. totalUsersCount and totalSessionsCount represent the total distinct active users and sessions across the entire app for the filtered interval, rather than per issue. These totals are computed only from Crashlytics SDKs that support crash-free metrics (excluding Google Analytics), and are only populated for issues with events that occurred in sessions starting within the interval. For web apps, all issue states are included by default, and crashFreeUsersPercentage and crashFreeSessionsPercentage are not populated."
+}

@@ -1,0 +1,91 @@
+{
+ "groups": [
+  {
+   "metrics": [
+    {
+     "startTime": "2026-12-23T05:55:55Z",
+     "endTime": "2026-12-30T05:55:55Z",
+     "eventsCount": "8",
+     "impactedUsersCount": "8",
+     "sessionsCount": "8",
+     "impactedSessionsCount": "8",
+     "totalUsersCount": "4000",
+     "totalSessionsCount": "5000",
+     "crashFreeUsersPercentage": 99.8,
+     "crashFreeSessionsPercentage": 99.84
+    }
+   ],
+   "version": {
+    "displayVersion": "170.0",
+    "buildVersion": "170",
+    "displayName": "170.0 (170)"
+   }
+  },
+  {
+   "metrics": [
+    {
+     "startTime": "2026-12-23T05:55:55Z",
+     "endTime": "2026-12-30T05:55:55Z",
+     "eventsCount": "0",
+     "impactedUsersCount": "0",
+     "sessionsCount": "0",
+     "impactedSessionsCount": "0",
+     "totalUsersCount": "4000",
+     "totalSessionsCount": "5000",
+     "crashFreeUsersPercentage": 100.0,
+     "crashFreeSessionsPercentage": 100.0
+    }
+   ],
+   "version": {
+    "displayVersion": "168.0",
+    "buildVersion": "168",
+    "displayName": "168.0 (168)"
+   }
+  },
+  {
+   "metrics": [
+    {
+     "startTime": "2026-12-23T05:55:55Z",
+     "endTime": "2026-12-30T05:55:55Z",
+     "eventsCount": "0",
+     "impactedUsersCount": "0",
+     "sessionsCount": "0",
+     "impactedSessionsCount": "0",
+     "totalUsersCount": "4000",
+     "totalSessionsCount": "5000",
+     "crashFreeUsersPercentage": 100.0,
+     "crashFreeSessionsPercentage": 100.0
+    }
+   ],
+   "version": {
+    "displayVersion": "164.0",
+    "buildVersion": "164",
+    "displayName": "164.0 (164)"
+   }
+  },
+  {
+   "metrics": [
+    {
+     "startTime": "2026-12-23T05:55:55Z",
+     "endTime": "2026-12-30T05:55:55Z",
+     "eventsCount": "0",
+     "impactedUsersCount": "0",
+     "sessionsCount": "0",
+     "impactedSessionsCount": "0",
+     "totalUsersCount": "4000",
+     "totalSessionsCount": "5000",
+     "crashFreeUsersPercentage": 100.0,
+     "crashFreeSessionsPercentage": 100.0
+    }
+   ],
+   "version": {
+    "displayVersion": "161.0",
+    "buildVersion": "161",
+    "displayName": "161.0 (161)"
+   }
+  }
+ ],
+ "name": "projects/demo-project/apps/1:123456789012:android:0000000000000007/reports/releaseVersions",
+ "displayName": "Release Versions",
+ "usage": "Returns aggregate metrics, grouped by release version, for up to the 20 most recent release versions. For apps linked to Google Play, release versions are the versions on the Play production track. Otherwise, release versions are versions used in the last 2 days by at least 500 users, or by at least 1% of active users and more than one user. Other versions, such as debug or internal test builds, are omitted; use topVersions to see non-release versions. Versions are sorted by version, in descending order. Version filters are not supported. totalUsersCount and totalSessionsCount represent the total distinct active users and sessions for each app version, computed from Crashlytics SDKs that support crash-free metrics."
+}

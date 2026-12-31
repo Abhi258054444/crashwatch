@@ -1,0 +1,260 @@
+"""Local web page and its API. Reachable only from this Mac."""
+import datetime
+import hmac
+import json
+import os
+import secrets
+import subprocess
+import threading
+import traceback
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from . import detect, store
+from .solve import SolveError
+from .yok import YokError
+from .report import PERIODS
+from .classify import DEFAULT_LIMITS
+from .firebase import Client, FirebaseError
+from .gcp import Setup
+
+PORT = 4790
+STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+TYPES = {"app.js": "text/javascript", "style.css": "text/css"}
+
+
+class BadRequest(Exception):
+    def __init__(self, text, status=400):
+        super().__init__(text)
+        self.status = status
+
+
+def live_check(app, quota):
+    client = Client(app["projectId"], app["appId"], quota)
+    now = datetime.datetime.now(datetime.timezone.utc)
+    releases = client.releases()
+    return {"release": releases[0] if releases else "", "users": client.summary(now - datetime.timedelta(days=7), now)["totalUsers"]}
+
+
+def pick_folder():
+    script = 'POSIX path of (choose folder with prompt "Choose the app\'s project folder")'
+    r = subprocess.run(["/usr/bin/osascript", "-e", "activate", "-e", script], capture_output=True, text=True, timeout=300)
+    return r.stdout.strip().rstrip("/")
+
+
+def clean_app(body):
+    app = {}
+    for key, label in (("name", "app name"), ("folder", "project folder"), ("projectId", "Firebase project"), ("appId", "Firebase App ID"),
+                       ("identity", "package or bundle ID"), ("platform", "platform")):
+        app[key] = str(body.get(key) or "").strip()
+        if not app[key] and not (key == "folder" and body.get("platform") == "ios"):
+            raise BadRequest("Enter the %s." % label)
+    if app["platform"] not in ("android", "ios"):
+        raise BadRequest("The platform must be Android or iOS.")
+    for key in ("messageName", "note"):
+        app[key] = " ".join(str(body.get(key) or "").split())[:200]
+    app["branch"] = str(body.get("branch") or "master").strip()
+    app["variant"] = str(body.get("variant") or "")
+    app["ownCode"] = [str(p).strip() for p in body.get("ownCode") or [] if str(p).strip()]
+    if app["platform"] == "ios" and not app["folder"] and not app["ownCode"]:
+        raise BadRequest("Enter the app's module name. It is usually the name of the Xcode target.")
+    try:
+        app["limits"] = {k: max(1, int((body.get("limits") or {}).get(k, v))) for k, v in DEFAULT_LIMITS.items()}
+    except (TypeError, ValueError, AttributeError):
+        raise BadRequest("Priority limits must be whole numbers.") from None
+    app["id"] = app["appId"]
+    return app
+
+
+def make(service, port=PORT, check=live_check, setup=None):
+    token, setup = secrets.token_urlsafe(24), setup or Setup()
+
+    def known(body):
+        app_id = str(body.get("app") or "")
+        if not any(a["id"] == app_id for a in service.apps()):
+            raise BadRequest("This app is no longer added.", 404)
+        return app_id
+
+    def period_of(body):
+        return body.get("period") if body.get("period") in list(PERIODS) else "7d"
+
+    def period(body):
+        app_id = known(body)
+        service.view_period(app_id, period_of(body))
+        return service.state(app_id)
+
+    def refresh(body):
+        app_id = known(body)
+        if body.get("wait") is False:
+            service.start(app_id, None, period_of(body))
+        else:
+            service.refresh(app_id)
+        return service.state(app_id)
+
+    def version(body):
+        app_id = known(body)
+        service.start(app_id, str(body.get("choice") or "latest"), period_of(body))
+        return service.state(app_id)
+
+    def explain(body):
+        app_id = known(body)
+        service.explain(app_id, str(body.get("issue") or ""), again=bool(body.get("again")))
+        return service.state(app_id)
+
+    def crash(body):
+        return {"events": service.events(known(body), str(body.get("issue") or ""))}
+
+    def solve_list(body):
+        return service.solve_list(known(body))
+
+    def solve_start(body):
+        app_id, ids = known(body), body.get("issues")
+        if not (isinstance(ids, list) and ids and all(isinstance(i, str) for i in ids)):
+            raise BadRequest("Tick at least one crash.")
+        service.solve(app_id, ids)
+        return service.solve_list(app_id)
+
+    def solve_stop(body):
+        # Not `known`: the run of an app that was removed from Setup must still be stoppable.
+        app_id = str(body.get("app") or "")
+        service.solve_stop(app_id)
+        return service.solve_list(app_id) if service.app(app_id) else {}
+
+    def find(body):
+        try:
+            return detect.detect(str(body.get("folder") or ""))
+        except detect.DetectError as e:
+            raise BadRequest(str(e)) from None
+
+    def save_app(body):
+        app, quota = clean_app(body), store.load("setup", {}).get("quotaProject", "")
+        if not quota:
+            raise BadRequest("Finish Google setup first.")
+        try:
+            result = check(app, quota)
+        except FirebaseError as e:
+            raise BadRequest(str(e)) from None
+
+        original = str(body.get("original") or "")
+
+        def put(apps):
+            at = next((i for i, a in enumerate(apps) if a["id"] in (app["id"], original)), len(apps))
+            apps[at:at + 1] = [app]
+            apps[:] = apps[:at + 1] + [a for a in apps[at + 1:] if a["id"] not in (app["id"], original)]
+
+        store.update("apps", [], put)
+        threading.Thread(target=service.refresh, args=(app["id"],), daemon=True).start()
+        return {"id": app["id"], "check": result}
+
+    def remove_app(body):
+        app_id = known(body)
+        store.update("apps", [], lambda apps: apps.__setitem__(slice(None), [a for a in apps if a["id"] != app_id]))
+        return {}
+
+    def message_version(body):
+        service.message_version(known(body), str(body.get("choice") or "latest"))
+        return service.message()
+
+    def message_period(body):
+        service.message_period(str(body.get("period") or ""))
+        return service.message()
+
+    def message_text(body):
+        text = body.get("text")
+        service.edit_message(None if text is None else str(text)[:20000], str(body.get("base") or ""))
+        return {}
+
+    def message_copied(body):
+        shown = body.get("shown") or {}
+        if not isinstance(body.get("shown"), dict):
+            raise BadRequest("Bad request")
+        service.copied(shown)
+        return {}
+
+    def message_refresh(body):
+        service.refresh_message()
+        return {}
+
+    posts = {"/api/message/version": message_version, "/api/message/period": message_period, "/api/message/text": message_text, "/api/message/copied": message_copied,
+             "/api/message/refresh": message_refresh, "/api/refresh": refresh, "/api/period": period, "/api/version": version, "/api/explain": explain, "/api/crash": crash, "/api/detect": find,
+             "/api/solve/list": solve_list, "/api/solve/start": solve_start, "/api/solve/stop": solve_stop,
+             "/api/choose-folder": lambda b: {"folder": pick_folder()}, "/api/apps": save_app, "/api/apps/remove": remove_app,
+             "/api/setup/status": lambda b: setup.status(), "/api/setup/signin": lambda b: setup.signin(),
+             "/api/setup/projects": lambda b: setup.projects(), "/api/setup/choose": lambda b: setup.choose(b.get("project")),
+             "/api/setup/create": lambda b: setup.create(), "/api/setup/enable": lambda b: setup.enable()}
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def _send(self, status, body, kind="application/json"):
+            data = body if isinstance(body, bytes) else json.dumps(body).encode()
+            self.send_response(status)
+            for k, v in (("Content-Type", kind + "; charset=utf-8"), ("Content-Length", str(len(data))), ("Cache-Control", "no-store"),
+                         ("X-Frame-Options", "DENY"), ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
+                         ("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")):
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _allowed(self, need_token):
+            hosts = ["%s:%d" % (h, self.server.server_address[1]) for h in ("127.0.0.1", "localhost")]
+            origin = self.headers.get("Origin")
+            ok = self.headers.get("Host") in hosts and (not origin or origin in ["http://" + h for h in hosts])
+            if ok and need_token:
+                ok = hmac.compare_digest((self.headers.get("X-CrashWatch-Token") or "").encode(), token.encode())
+            if not ok:
+                self._send(403, {"error": "Reload this page."})
+            return ok
+
+        def do_GET(self):
+            url = urllib.parse.urlsplit(self.path)
+            if not self._allowed(url.path.startswith("/api/")):
+                return
+            if url.path == "/":
+                with open(os.path.join(STATIC, "index.html"), "rb") as f:
+                    return self._send(200, f.read().replace(b"%TOKEN%", token.encode()), "text/html")
+            if url.path[1:] in TYPES:
+                with open(os.path.join(STATIC, url.path[1:]), "rb") as f:
+                    return self._send(200, f.read(), TYPES[url.path[1:]])
+            if url.path == "/favicon.ico":
+                return self._send(204, b"", "image/x-icon")
+            if url.path == "/api/overview":
+                return self._send(200, {"apps": service.apps(), "ready": bool(store.load("setup", {}).get("quotaProject")), "limits": DEFAULT_LIMITS,
+                                        "cards": service.overview(), "message": service.message()})
+            if url.path == "/api/state":
+                apps = service.apps()
+                wanted = urllib.parse.parse_qs(url.query).get("app", [""])[0]
+                current = next((a["id"] for a in apps if a["id"] == wanted), apps[0]["id"] if apps else None)
+                return self._send(200, {"apps": apps, "ready": bool(store.load("setup", {}).get("quotaProject")), "limits": DEFAULT_LIMITS,
+                                        "state": service.page(current) if current else None})
+            self._send(404, {"error": "Not found"})
+
+        def do_POST(self):
+            if not self._allowed(True):
+                return
+            try:
+                action = posts.get(self.path)
+                if not action:
+                    raise BadRequest("Not found", 404)
+                size = int(self.headers.get("Content-Length") or 0)
+                if size > 100000:
+                    raise BadRequest("Too large")
+                body = json.loads(self.rfile.read(size) or b"{}")
+                if not isinstance(body, dict):
+                    raise BadRequest("Bad request")
+                self._send(200, action(body))
+            except BadRequest as e:
+                self._send(e.status, {"error": str(e)})
+            except (SolveError, YokError) as e:
+                self._send(400, {"error": str(e)})
+            except ValueError:
+                self._send(400, {"error": "Bad request"})
+            except Exception:
+                traceback.print_exc()
+                self._send(500, {"error": "Something went wrong. Details are in the CrashWatch log."})
+
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.daemon_threads = True
+    server.token = token
+    return server
