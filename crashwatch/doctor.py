@@ -21,7 +21,7 @@ ICONS = {"ok": "✅", "bad": "❌", "warn": "⚠️ ", "unknown": "❔"}
 # yok checks these in the project folder. Its check of Claude Code is the same as ours.
 IN_PROJECT, OURS = ("git-repo", "yok-gitignored"), ("claude", "orchestrate-config")
 CRASHLYTICS = {
-    "signin": "gcloud auth login",
+    "signin": "open Setup in CrashWatch and click Set up everything",
     "access": "sign in with a Google account that can see this app in Firebase, or choose another Google project in Setup",
     "api_off": "open Setup in CrashWatch and click Turn on the API",
     "offline": "check the internet connection, then run crashwatch doctor again",
@@ -146,6 +146,10 @@ def _url():
     return "http://127.0.0.1:%d/" % server.PORT
 
 
+def _button():
+    return "open %s and click Set up everything in Setup" % _url()
+
+
 def _page():
     other = [Item(REPORT, "bad", "Another program uses port %d." % server.PORT, "stop that program, then run crashwatch update")]
     try:
@@ -165,16 +169,20 @@ def _page():
 def _google():
     items, exe = [], firebase.tool("gcloud")
     if not exe:
-        items.append(Item(REPORT, "bad", "Google Cloud CLI is not installed.", "install it from https://cloud.google.com/sdk/docs/install"))
+        items.append(Item(REPORT, "bad", "Google Cloud CLI is not installed.", _button()))
     else:
         items.append(Item(REPORT, "ok", "Google Cloud CLI is installed."))
         r = _run(exe, "auth", "list", "--filter=status:ACTIVE", "--format=value(account)", "--quiet")
-        items.append(Item(REPORT, "bad", "Google Cloud CLI could not start. It needs Python 3.10 or newer.", "brew install python") if r.returncode and ("failed to load" in r.stderr or "CLOUDSDK_PYTHON" in r.stderr) else
-                     Item(REPORT, "unknown", "The Google sign-in could not be checked.", "run gcloud auth list to see why") if r.returncode else
-                     Item(REPORT, "ok", "Signed in to Google.") if r.stdout.strip() else Item(REPORT, "bad", "Not signed in to Google.", "gcloud auth login"))
+        token = _run(exe, "auth", "print-access-token", "--quiet") if not r.returncode and r.stdout.strip() else None
+        # The list also shows a sign-in that has expired. Only whether there is a token counts, it is not kept.
+        items.append(Item(REPORT, "unknown", "Google cannot be reached. Check the internet connection.") if token and token.returncode and firebase.offline(token.stderr) else
+                     Item(REPORT, "bad", "The Google sign-in has expired.", _button()) if token and token.returncode else
+                     Item(REPORT, "bad", "Google Cloud CLI could not start. It needs Python 3.10 or newer.", _button()) if r.returncode and ("failed to load" in r.stderr or "CLOUDSDK_PYTHON" in r.stderr) else
+                     Item(REPORT, "unknown", "The Google sign-in could not be checked.", _button()) if r.returncode else
+                     Item(REPORT, "ok", "Signed in to Google.") if r.stdout.strip() else Item(REPORT, "bad", "Not signed in to Google.", _button()))
     setup, damaged = _saved("setup", dict)
     return items + [damaged or (Item(REPORT, "ok", "A Google project for the API is chosen.") if setup.get("quotaProject") else
-                                Item(REPORT, "bad", "No Google project for the API is chosen.", "open %s and choose one in Setup" % _url()))]
+                                Item(REPORT, "bad", "No Google project for the API is chosen.", _button()))]
 
 
 def _claude():

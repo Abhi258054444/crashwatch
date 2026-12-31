@@ -48,6 +48,10 @@ class MirrorTest(unittest.TestCase):
         for n in ("index.lock", "shallow.lock"): open(g + n, "w").close()
         write(self.remote + "/n.txt", "x"); git(self.remote, "add", "."); git(self.remote, "commit", "-qm", "two")
         m = mirror.update(self.app); self.assertFalse(m["stale"]); self.assertTrue(os.path.exists(m["path"] + "/n.txt"))
+    def test_main_branch(self):
+        self.assertEqual(mirror.main_branch(self.proj), "master"); self.assertEqual(mirror.main_branch("/gone"), "master")
+        git(self.proj, "branch", "-m", "master", "main"); git(self.proj, "remote", "remove", "origin"); self.assertEqual(mirror.main_branch(self.proj), "main")
+        git(self.proj, "update-ref", "refs/remotes/origin/develop", "HEAD"); git(self.proj, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/develop"); self.assertEqual(mirror.main_branch(self.proj), "develop")
     def test_missing_branch(self):
         with self.assertRaisesRegex(mirror.MirrorError, "nope"): mirror.update(dict(self.app, branch="nope"))
     def test_option_like_branch_rejected(self):

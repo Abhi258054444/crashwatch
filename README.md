@@ -5,7 +5,6 @@ CrashWatch opens a daily Firebase Crashlytics report in your browser, for your A
 ## You need
 
 - A Mac with Python 3.9 or newer (`xcode-select --install`)
-- [Google Cloud CLI](https://cloud.google.com/sdk/docs/install)
 - [Claude Code](https://claude.com/claude-code), signed in
 - A Google account that can see your apps in Crashlytics
 
@@ -19,11 +18,11 @@ This runs a script from the internet. You can [read it first](get.sh). At the en
 
 Then, on the page that opens (http://127.0.0.1:4790/):
 
-1. In **Setup**, sign in with Google.
-2. Choose a Google project for API access, or click **Create a new one for me**. Then click **Turn on the API**.
-3. Click **Add an app** and choose the app's project folder. Check the details, above all the **branch** (it starts as `master`; many projects use `main`), and save. For an iOS app without its project, click **Add an iOS app without its code**.
+1. Click **Set up everything**. It installs Google Cloud CLI if your Mac has none (about 80 MB to download, 470 MB on the disk, only in CrashWatch's own folder), opens the Google sign-in, makes a Google project for CrashWatch if you have none, and turns on the Firebase Crashlytics API in it.
+2. Sign in to Google in the browser tab that opens. Use the account that can see your apps in Crashlytics.
+3. **Add an app** opens. Choose the app's project folder, check the details and save. For an iOS app without its project, click **Add an iOS app without its code**.
 
-If Google blocks step 2, create a project at https://console.cloud.google.com/projectcreate, enable **Firebase Crashlytics API** in it, and paste its Project ID.
+If your account may not create a Google project, choose one from the list. If you have none, create a project at https://console.cloud.google.com/projectcreate, enable **Firebase Crashlytics API** in it, and paste its Project ID.
 
 ## Commands
 
@@ -32,7 +31,7 @@ If Google blocks step 2, create a project at https://console.cloud.google.com/pr
 | `crashwatch` | Opens the page |
 | `crashwatch doctor` | Checks your setup and shows how to fix each problem |
 | `crashwatch update` | Installs the newest version and keeps your saved data |
-| `crashwatch uninstall` | Removes CrashWatch, and asks before it deletes your saved data |
+| `crashwatch uninstall` | Removes CrashWatch, and asks before it deletes your saved data. Your Google sign-in stays; `gcloud auth revoke` removes it, if you use gcloud yourself |
 
 If your terminal does not know `crashwatch`, run the line that the install printed. Add that line to `~/.zshrc` to keep it.
 
@@ -43,7 +42,7 @@ Daily report
   ✅ CrashWatch is running.
   ✅ Google Cloud CLI is installed.
   ❌ Not signed in to Google.
-     Fix: gcloud auth login
+     Fix: open http://127.0.0.1:4790/ and click Set up everything in Setup
 ```
 
 The doctor changes nothing. It shows your app and branch names, but no email addresses, keys or crash data, so you can send its answer to someone who helps you.
@@ -77,7 +76,7 @@ Good to know:
 ## What it reads and sends
 
 - CrashWatch only reads. Only **Solve** changes something: it adds a branch and a folder to the app's project and pushes that branch. Firebase is never changed.
-- It reads committed code from the chosen branch (`master` by default), using its own copy.
+- It reads committed code from the chosen branch (for a new app, the project's own main branch), using its own copy.
 - Stack traces, device details and the last 20 recorded steps with their details are sent to Claude, along with the code Claude reads. The details can include text that app users typed. User IDs, device IDs and email addresses are removed first.
 - The first 15 crashes are explained automatically. Others have an **Explain this crash** button.
 - Your reports and settings stay in `~/Library/Application Support/CrashWatch` on your Mac.

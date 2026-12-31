@@ -10,13 +10,14 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import detect, store
+from . import detect, mirror, store
 from .solve import SolveError
 from .yok import YokError
 from .report import PERIODS
 from .classify import DEFAULT_LIMITS
 from .firebase import Client, FirebaseError
 from .gcp import Setup
+from .quick import Quick
 
 PORT = 4790
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -68,6 +69,7 @@ def clean_app(body):
 
 def make(service, port=PORT, check=live_check, setup=None):
     token, setup = secrets.token_urlsafe(24), setup or Setup()
+    quick = Quick(setup)
 
     def known(body):
         app_id = str(body.get("app") or "")
@@ -122,7 +124,8 @@ def make(service, port=PORT, check=live_check, setup=None):
 
     def find(body):
         try:
-            return detect.detect(str(body.get("folder") or ""))
+            folder = str(body.get("folder") or "")
+            return dict(detect.detect(folder), branch=mirror.main_branch(folder))
         except detect.DetectError as e:
             raise BadRequest(str(e)) from None
 
@@ -133,7 +136,7 @@ def make(service, port=PORT, check=live_check, setup=None):
         try:
             result = check(app, quota)
         except FirebaseError as e:
-            raise BadRequest(str(e)) from None
+            raise BadRequest(str(e) + (" If you turned it on just now, wait a few minutes, then save again." if e.kind == "api_off" else "")) from None
 
         original = str(body.get("original") or "")
 
@@ -179,7 +182,8 @@ def make(service, port=PORT, check=live_check, setup=None):
              "/api/message/refresh": message_refresh, "/api/refresh": refresh, "/api/period": period, "/api/version": version, "/api/explain": explain, "/api/crash": crash, "/api/detect": find,
              "/api/solve/list": solve_list, "/api/solve/start": solve_start, "/api/solve/stop": solve_stop,
              "/api/choose-folder": lambda b: {"folder": pick_folder()}, "/api/apps": save_app, "/api/apps/remove": remove_app,
-             "/api/setup/status": lambda b: setup.status(), "/api/setup/signin": lambda b: setup.signin(),
+             "/api/setup/status": lambda b: dict(setup.status(), quick=quick.state()), "/api/setup/progress": lambda b: quick.state(),
+             "/api/setup/all": lambda b: quick.start(str(b.get("project") or ""), bool(b.get("again"))), "/api/setup/signin": lambda b: setup.signin(),
              "/api/setup/projects": lambda b: setup.projects(), "/api/setup/choose": lambda b: setup.choose(b.get("project")),
              "/api/setup/create": lambda b: setup.create(), "/api/setup/enable": lambda b: setup.enable()}
 

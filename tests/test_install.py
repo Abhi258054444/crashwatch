@@ -30,8 +30,8 @@ class InstallTest(unittest.TestCase):
         with open(self.home + "/Library/LaunchAgents/com.crashwatch.app.plist", "rb") as f: self.assertEqual(plistlib.load(f)["WorkingDirectory"], self.program)
         self.assertIn("CrashWatch is running", r.stdout); self.assertIn("No app is added yet", r.stdout, "the doctor's answer is shown"); self.assertIn("127.0.0.1:4790", self.text(self.home + "/open.log"))
         self.assertIn('export PATH="$HOME/.local/bin:$PATH"', r.stdout); self.assertFalse(os.path.exists(self.home + "/.zshrc")); self.assertFalse([n for n in os.listdir(self.env["TMPDIR"]) if n not in ("my home", "stubs")], "the download is removed")
-        self.write(self.data + "/apps.json", "[]"); r = self.crashwatch("uninstall", answer="no\n"); self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual([os.path.exists(p) for p in (self.local + "/crashwatch", self.program, self.home + "/Library/LaunchAgents/com.crashwatch.app.plist", self.data + "/apps.json")], [False, False, False, True])
+        self.write(self.data + "/apps.json", "[]"); self.write(self.data + "/tools/x", "x"); self.write(self.data + "/tools-new-1/x", "x"); r = self.crashwatch("uninstall", answer="no\n"); self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual([n for n in os.listdir(self.data) if n.startswith("tools")], []); self.assertEqual([os.path.exists(p) for p in (self.local + "/crashwatch", self.program, self.home + "/Library/LaunchAgents/com.crashwatch.app.plist", self.data + "/apps.json")], [False, False, False, True])
     def test_update_keeps_data(self):
         self.write(self.data + "/apps.json", '[{"name": "Demo"}]'); self.write(self.program + "/crashwatch/old.py", "x"); self.archive(); self.assertEqual(self.install("--quiet").returncode, 0); os.remove(self.program + "/crashwatch/store.py")
         r = self.crashwatch("update"); self.assertEqual(r.returncode, 0, r.stdout + r.stderr); self.assertIn("asked", self.text(self.home + "/curl.log"))

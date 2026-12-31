@@ -72,6 +72,7 @@ class ServerTest(unittest.TestCase):
         s, x, _ = self.ask("POST", "/api/apps", dict(ios, ownCode=[])); self.assertEqual(s, 400); self.assertIn("module", json.loads(x)["error"]); self.assertEqual(self.ask("POST", "/api/apps", dict(APP, folder=""))[0], 400)
     def test_save_needs_live_test(self):
         self.refusal = "access"; s, d, _ = self.ask("POST", "/api/apps", APP); self.assertEqual(s, 400); self.assertIn("cannot read", json.loads(d)["error"]); self.assertEqual(store.load("apps", []), [])
+        self.refusal = "api_off"; self.assertIn("wait a few minutes", json.loads(self.ask("POST", "/api/apps", APP)[1])["error"])
         self.refusal = None; self.assertEqual(self.ask("POST", "/api/apps", APP)[0], 200); self.ask("POST", "/api/apps", dict(APP, name="New"))
         self.assertEqual([(a["id"], a["name"]) for a in store.load("apps", [])], [("1:2:android:3", "New")])
         self.ask("POST", "/api/apps", dict(APP, appId="1:2:android:9", original="1:2:android:3")); self.assertEqual([a["id"] for a in store.load("apps", [])], ["1:2:android:9"])

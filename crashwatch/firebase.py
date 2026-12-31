@@ -9,6 +9,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import tools
+
 BASE = "https://firebasecrashlytics.googleapis.com/v1alpha/projects/%s/apps/%s/"
 MESSAGES = {
     "offline": "Could not reach Firebase. Check the internet connection.",
@@ -28,12 +30,22 @@ class FirebaseError(Exception):
 def environment(**more):
     """macOS starts background programs with a short PATH. Tools such as gcloud then find an old Python and fail."""
     extra = ["/opt/homebrew/bin", "/usr/local/bin", os.path.expanduser("~/google-cloud-sdk/bin"), os.path.expanduser("~/.local/bin")]
+    own = tools.folder()
+    if own:
+        # It is there only because this Mac had no Google Cloud CLI that works.
+        extra.insert(0, os.path.join(own, "google-cloud-sdk", "bin"))
+        more = dict({"CLOUDSDK_PYTHON": os.path.join(own, "python", "bin", "python3"), "CLOUDSDK_COMPONENT_MANAGER_DISABLE_UPDATE_CHECK": "1"}, **more)
     now = [p for p in os.environ.get("PATH", "/usr/bin:/bin:/usr/sbin:/sbin").split(os.pathsep) if p and p not in extra]
     return dict(os.environ, PATH=os.pathsep.join(extra + now), **more)
 
 
 def tool(name):
     return shutil.which(name, path=environment()["PATH"])
+
+
+def offline(words):
+    """gcloud's words when it could not reach Google."""
+    return "onnection" in words or "resolve" in words
 
 
 def gcloud_token():
@@ -48,7 +60,7 @@ def gcloud_token():
     if r.returncode or not r.stdout.strip():
         if "failed to load" in r.stderr or "CLOUDSDK_PYTHON" in r.stderr:
             raise FirebaseError("other", "Google Cloud CLI could not start. It needs Python 3.10 or newer.")
-        raise FirebaseError("offline" if "onnection" in r.stderr or "resolve" in r.stderr else "signin")
+        raise FirebaseError("offline" if offline(r.stderr) else "signin")
     return r.stdout.strip()
 
 

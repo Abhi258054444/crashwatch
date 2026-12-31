@@ -33,6 +33,15 @@ def branches(folder):
     return {re.sub(r"^refs/(heads|remotes/[^/]+)/", "", line) for line in found.splitlines()}
 
 
+def main_branch(folder):
+    """The branch that the project calls its main one, for the form of a new app."""
+    head = (_git(folder, "symbolic-ref", "--short", "refs/remotes/origin/HEAD", timeout=10) or "").strip()
+    if "/" in head:
+        return head.split("/", 1)[1]
+    found = branches(folder)
+    return "main" if "main" in found and "master" not in found else "master"
+
+
 def update(app: dict) -> dict:
     branch = app.get("branch") or "master"
     if branch.startswith("-") or not re.fullmatch(r"[\w./-]+", branch) or ".." in branch:

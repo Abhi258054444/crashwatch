@@ -26,3 +26,11 @@ class GcpTest(unittest.TestCase):
         self.code, self.err = 1, "PERMISSION_DENIED"
         for r in (self.g.create(), (self.g.choose("abc-def"), self.g.enable())[1]):
             self.assertEqual(r["state"], "blocked"); self.assertIn("console.cloud.google.com/projectcreate", " ".join(r["manual"])); self.assertEqual(len(r["manual"]), 3)
+    def test_session(self):
+        self.out = "TOKEN"; self.assertEqual(self.g.session(), "")
+        for err, want in (("Reauthentication required", "needed"), ("Failed to resolve host", "offline"), ("Connection refused", "offline")): self.code, self.out, self.err = 1, "", err; self.assertEqual(self.g.session(), want, err)
+    def test_expired_sign_in_is_not_signed_in(self):
+        self.g._run = lambda cmd, **k: subprocess.CompletedProcess(cmd, 1 if "print-access-token" in cmd else 0, "me@x.com", "Reauthentication required"); s = self.g.status()["signin"]; self.assertEqual(s["state"], "needed"); self.assertIn("expired", s["message"])
+        self.g._run = lambda cmd, **k: subprocess.CompletedProcess(cmd, 1 if "print-access-token" in cmd else 0, "me@x.com", "Connection refused"); self.assertEqual(self.g.status()["signin"]["state"], "done", "offline says nothing about the sign-in")
+    def test_terms_of_google_cloud(self):
+        self.code, self.err = 1, "ERROR: Callers must accept Terms of Service"; m = self.g.create(); self.assertEqual(m["state"], "blocked"); self.assertIn("terms", m["message"]); self.assertIn("https://console.cloud.google.com", m["message"])

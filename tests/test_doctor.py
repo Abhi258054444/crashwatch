@@ -51,7 +51,7 @@ class DoctorTest(unittest.TestCase):
         for part in ("Daily report", "Solve (optional)", "Demo (Android)"): self.assertIn("\n" + part + "\n", "\n" + self.text)
     def test_fresh_mac(self):
         self.assertEqual(self.go(), (1, "The daily report needs 5 fixes. Solve needs 1 fix."), self.text)
-        for fix in ("cloud.google.com/sdk", "claude.com/claude-code", "yok", "/ and click Add an app"): self.assertRegex(self.text, "Fix: .*" + fix)
+        for fix in ("click Set up everything", "claude.com/claude-code", "yok", "/ and click Add an app"): self.assertRegex(self.text, "Fix: .*" + fix)
         self.assertFalse(os.path.exists(self.data))
     def test_solve_problems_do_not_fail(self):
         self.good(); os.remove(self.bin + "/yok"); self.assertEqual(self.go(), (0, "The daily report is ready. Solve needs 1 fix."), self.text); self.assertIn("⚠️", self.text); self.assertNotIn("❌", self.text)
@@ -84,9 +84,9 @@ class DoctorTest(unittest.TestCase):
         self.good(); self.web(type("Other", (Page,), {"text": b"hello"})); self.assertIn("Another program", self.problems()[0].text)
     def test_signed_out(self):
         self.good(); self.tool("gcloud", "exit 0"); self.tool("claude", """echo '{"loggedIn": false}'; exit 1"""); self.read = lambda c: self.fail("no use without a sign-in")
-        self.assertEqual([i.fix for i in self.problems() if i.state == "bad"], ["gcloud auth login", "claude auth login"])
+        self.assertEqual([i.fix for i in self.problems() if i.state == "bad"], ["open %s and click Set up everything in Setup" % doctor._url(), "claude auth login"])
     def test_crashlytics_answers(self):
-        for kind, word in (("signin", "gcloud auth login"), ("access", "account"), ("api_off", "Turn on the API"), ("offline", "internet"), ("other", "again")):
+        for kind, word in (("signin", "Set up everything"), ("access", "account"), ("api_off", "Turn on the API"), ("offline", "internet"), ("other", "again")):
             self.good()
             def read(c, kind=kind): raise firebase.FirebaseError(kind)
             self.read = read; bad = self.problems(); self.assertEqual([(i.part, i.state) for i in bad], [("Demo (Android)", "bad")], kind); self.assertIn(word, bad[0].fix)
@@ -107,7 +107,7 @@ class DoctorTest(unittest.TestCase):
         self.good(); self.tool("yok", "echo 'the yok plugin 0.0.20 is not installed; run: yok plugin install --agent claude' >&2; exit 1")
         self.assertEqual([(i.state, i.fix) for i in self.problems()], [("warn", "yok plugin install --agent claude")])
     def test_gcloud_with_an_old_python(self):
-        self.good(); self.tool("gcloud", "echo 'ERROR: gcloud failed to load. You are running gcloud with Python 3.9' >&2; exit 1"); bad = self.problems()[0]; self.assertEqual(bad.state, "bad"); self.assertIn("Python 3.10", bad.text); self.assertIn("brew install", bad.fix)
+        self.good(); self.tool("gcloud", "echo 'ERROR: gcloud failed to load. You are running gcloud with Python 3.9' >&2; exit 1"); bad = self.problems()[0]; self.assertEqual(bad.state, "bad"); self.assertIn("Python 3.10", bad.text); self.assertIn("Set up everything", bad.fix)
     def test_one_bad_app_leaves_the_others(self):
         self.good(dict(ANDROID, folder=self.code), {"name": "Old"}, dict(ANDROID, id="b", name="Odd", folder=5)); code, last = self.go(); self.assertEqual(code, 1); self.assertIn("Demo (Android)\n  ✅ Crashlytics can be read.", self.text)
         for name in ("Old", "Odd"): self.assertRegex(self.text, name + r" \(Android\)\n  ❌ .*\n     Fix: open Setup")
@@ -125,3 +125,6 @@ class DoctorTest(unittest.TestCase):
         self.good()
         def read(c): raise firebase.FirebaseError("other", "(HTTP 404)")
         self.read = read; self.assertIn("App ID", self.problems()[0].fix)
+    def test_expired_google_sign_in(self):
+        for err, state, word in (("Reauthentication required", "bad", "expired"), ("Connection refused", "unknown", "internet")):
+            self.good(); self.tool("gcloud", """case "$2" in print-access-token) echo '%s' >&2; exit 1;; esac; echo me@x.example""" % err); i = self.problems()[0]; self.assertEqual(i.state, state); self.assertIn(word, i.text)

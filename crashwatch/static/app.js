@@ -606,23 +606,65 @@ async function showSetup() {
     } catch (x) { say(x.message); }
     b.disabled = false; b.textContent = text;
   };
-  const step = (title, s, ...kids) => el('section', { cls: 'step' }, el('h3', {}, title), el('p', { cls: s.state === 'done' && 'done' }, s.message), kids);
+  const step = (title, s, ...kids) => el('section', { cls: 'step' }, el('h3', {}, title), el('p', { cls: s.state === 'done' && 'done' }, linked(s.message)), kids);
+  // Until Google is connected, one button does it all and the single steps are folded away.
+  const connected = ['gcloud', 'signin', 'project'].every(k => st[k].state === 'done');
+  const first = st.quick && (!connected || st.quick.running || st.quick.steps.some(s => s.state === 'failed' || s.state === 'choose')), signedIn = !first || st.signin.state === 'done';
   const input = el('input', { id: 'project', list: 'projects', value: st.project.value || '', placeholder: 'Project ID', autocomplete: 'off' }), options = el('datalist', { id: 'projects' });
-  const left = el('div', {}), right = el('div', {}); box.append(el('h2', {}, 'Setup'), left, right);
+  const left = el('div', {}), right = el('div', {}); box.append(el('h2', {}, first ? 'Set up CrashWatch' : 'Setup'));
+  if (first) { box.className = 'setup first'; box.append(quickBox(st)); left.hidden = !data.apps.length && !data.ready; box.append(left); box.append(el('details', { id: 'manual' }, el('summary', {}, 'Do it step by step'), right)); } else box.append(left, right);
   left.append(el('h3', {}, 'Your apps'));
   if (data.apps.length) left.append(...data.apps.map(a => el('div', { cls: 'appcard' }, el('div', {}, el('strong', {}, a.name), el('span', { cls: 'soft' }, a.identity + (a.folder ? ', reads ' + (a.branch || 'master') : ', iOS, without its code'))), el('button', { onclick: () => appForm(a) }, 'Edit'), ' ',
     el('button', { onclick: e => { if (e.target.dataset.sure) return api('/api/apps/remove', { app: a.id }).then(load).then(showSetup).catch(x => say(x.message)); e.target.dataset.sure = 1; e.target.textContent = 'Remove ' + a.name + '?'; } }, 'Remove'))));
   left.append(el('div', { cls: 'actions' }, el('button', { cls: data.ready && 'primary', id: 'add', disabled: !data.ready, onclick: () => appForm() }, 'Add an app'), !data.ready && el('span', { cls: 'soft' }, 'Finish the connection steps first.')));
   right.append(el('h3', {}, 'Connection'), result,
     step('1. Programs', { state: st.gcloud.state === 'done' && st.claude.state, message: st.gcloud.message + ' ' + st.claude.message }),
-    step('2. Google account', st.signin, el('button', { id: 'signin', onclick: run('/api/setup/signin', () => ({})) }, st.signin.state === 'done' ? 'Use another account' : 'Sign in'), ' ', el('button', { onclick: showSetup }, 'Check again')),
+    step('2. Google account', st.signin, el('button', { id: 'signin', disabled: first && st.gcloud.state !== 'done', onclick: run('/api/setup/signin', () => ({})) }, st.signin.state === 'done' ? 'Use another account' : 'Sign in'), ' ', el('button', { onclick: showSetup }, 'Check again')),
     step('3. Google project for API access', st.project, el('p', { cls: 'soft' }, 'Google needs a project to count requests against. It can be any project you own, and does not need to be the app\'s Firebase project.'),
-      el('label', { for: 'project' }, 'Project ID'), el('div', { cls: 'pair' }, input, options, el('button', { onclick: run('/api/setup/choose', () => ({ project: input.value }), ok) }, 'Use this project')),
-      el('p', {}, el('br'), el('button', { onclick: run('/api/setup/projects', () => ({}), r => { if (r.projects) { options.replaceChildren(...r.projects.map(p => el('option', { value: p.id }, p.name))); say(plural(r.projects.length, 'project') + ' found. Choose one in the Project ID box.'); } }) }, 'List my projects'), ' ',
-        el('button', { onclick: run('/api/setup/create', () => ({}), ok) }, 'Create a new one for me'))),
-    step('4. Firebase Crashlytics API', { message: 'Turn it on in the project above. This is safe to repeat. Adding an app then tests the connection.' }, el('button', { onclick: run('/api/setup/enable', () => ({})) }, 'Turn on the API')));
+      el('label', { for: 'project' }, 'Project ID'), el('div', { cls: 'pair' }, input, options, el('button', { disabled: !signedIn, onclick: run('/api/setup/choose', () => ({ project: input.value }), ok) }, 'Use this project')),
+      el('p', {}, el('br'), el('button', { disabled: !signedIn, onclick: run('/api/setup/projects', () => ({}), r => { if (r.projects) { options.replaceChildren(...r.projects.map(p => el('option', { value: p.id }, p.name))); say(plural(r.projects.length, 'project') + ' found. Choose one in the Project ID box.'); } }) }, 'List my projects'), ' ',
+        el('button', { disabled: !signedIn, onclick: run('/api/setup/create', () => ({}), ok) }, 'Create a new one for me'))),
+    step('4. Firebase Crashlytics API', { message: 'Turn it on in the project above. This is safe to repeat. Adding an app then tests the connection.' }, el('button', { disabled: !signedIn, onclick: run('/api/setup/enable', () => ({})) }, 'Turn on the API')));
   main.replaceChildren(box);
-  function ok(r) { if (r.state === 'done') { data.ready = true; input.value = r.value; const a = $('add'); a.disabled = false; a.nextSibling && a.nextSibling.remove(); } }
+  function ok(r) { if (r.state === 'done') { data.ready = true; left.hidden = false; input.value = r.value; const a = $('add'); a.disabled = false; a.nextSibling && a.nextSibling.remove(); } }
+}
+const linked = text => (text || '').split(/(https:\/\/[^\s,]+)/).map((t, i) => i % 2 ? el('a', { href: t, target: '_blank', rel: 'noopener' }, t) : t);
+const STEP_ICONS = { waiting: '○', working: '⏳', done: '✅', failed: '❌', choose: '👉' };
+function quickBox(st) {
+  const box = el('section', { id: 'quick', cls: 'step' }), noClaude = st.claude.state !== 'done';
+  let drawnAs = '';
+  const paint = q => {
+    if (JSON.stringify(q) === drawnAs) return; // keeps a choice that the person is making
+    drawnAs = JSON.stringify(q);
+    const tried = q.steps.some(s => s.state !== 'waiting');
+    const choice = q.projects.length ? pick('quick-project', 'Project', q.projects.map(p => [p.id, p.name && p.name !== p.id ? p.name + ' (' + p.id + ')' : p.id]), q.projects[0].id, () => {})
+      : el('input', { id: 'quick-project', placeholder: 'Project ID', 'aria-label': 'Project ID', autocomplete: 'off' });
+    const more = s => s.key === 'signin' && s.state === 'working' && s.text ? el('p', {}, el('button', { id: 'signin-again', onclick: () => send({ again: true }) }, 'Open the sign-in again'))
+      : s.state === 'choose' && el('div', { cls: 'pair' }, choice, el('button', { id: 'quick-use', onclick: () => send({ project: choice.value.trim() }) }, 'Use this project'));
+    box.replaceChildren(el('p', {}, 'One button connects CrashWatch to your Crashlytics. You only sign in to Google and choose your app.'),
+      el('p', { cls: 'soft' }, 'It installs Google Cloud CLI if this Mac has none (a download of about 80 MB, 470 MB on the disk), makes a Google project named CrashWatch if you have none, and turns on the Firebase Crashlytics API in it. Your own programs and settings are not changed.'),
+      el('p', {}, el('button', { id: 'quick-start', cls: 'primary', disabled: q.running, onclick: () => send({}) }, q.running ? 'Working...' : tried ? 'Try again' : 'Set up everything')),
+      el('ol', { cls: 'quick-steps', 'aria-live': 'polite' }, [...q.steps, { key: 'app', title: 'Add your first app', state: data.apps.length ? 'done' : 'waiting', text: '' }].map(s =>
+        el('li', { cls: s.state }, el('span', { cls: 'icon', role: 'img', 'aria-label': s.state }, STEP_ICONS[s.state]), el('div', {}, el('strong', {}, s.title), s.text && el('p', { cls: 'soft' }, linked(s.text)), s.manual && s.manual.length > 0 && el('ol', {}, s.manual.map(m => el('li', {}, linked(m)))), more(s))))),
+      noClaude ? el('p', { cls: 'soft' }, 'Claude Code is not installed, so crashes will have no reasons. ', el('a', { href: 'https://claude.com/claude-code', target: '_blank', rel: 'noopener' }, 'Get Claude Code')) : '');
+  };
+  const send = async body => {
+    try { follow(await api('/api/setup/all', body)); } catch (e) { say(e.message); }
+  };
+  let next = 0;
+  const follow = q => {
+    clearTimeout(next);
+    if (view !== 'setup' || !box.isConnected) return;
+    paint(q);
+    if (q.running) next = setTimeout(async () => { try { follow(await api('/api/setup/progress', {})); } catch (e) { follow(q); } }, 1000);
+    else if (q.steps.every(s => s.state === 'done')) {
+      data.ready = true;
+      if (data.apps.length) showSetup(); else { appForm(); say('Google is connected. Now add your first app.'); }
+    }
+  };
+  paint(st.quick);
+  if (st.quick.running) setTimeout(() => follow(st.quick));
+  return box;
 }
 const LIMITS = [['highUsers', 'High: users'], ['highCrashes', 'High: crashes'], ['highSignalUsers', 'High: users, for early or returning crashes'], ['mediumUsers', 'Medium: users'], ['mediumCrashes', 'Medium: crashes']];
 function appForm(app) {
@@ -631,7 +673,7 @@ function appForm(app) {
     rest.replaceChildren(el('p', {}, 'Looking in the project...'));
     try {
       const r = await api('/api/detect', { folder: folder.value });
-      const all = r.candidates.map(c => ({ ...c, platform: r.platform }));
+      const all = r.candidates.map(c => ({ ...c, platform: r.platform, branch: r.branch }));
       const choose = i => rest.replaceChildren(all.length > 1 ? el('div', { cls: 'which' }, el('label', { for: 'which' }, 'This project has ' + all.length + ' apps. Choose one'),
         pick('which', 'App', all.map((c, n) => [String(n), c.name + ' (' + c.identity + (c.variant ? ', ' + c.variant : '') + ')']), String(i), v => choose(+v))) : '', fields(all[i]));
       choose(0);
