@@ -61,15 +61,15 @@ class YokTest(unittest.TestCase):
     def start(self): return yok.start(self.folder, "crash-x", "/tmp/crashes.json")
 
     def test_each_yok_gets_the_form_that_it_reads(self):
-        """yok 0.0.25 ended dependsOn, which the versions before it need."""
+        """yok 0.0.25 ended dependsOn, which the versions before it need. yok looks for ./skills in the app's project, so each gets the full path."""
         with open(yok.WORKFLOW) as f: old = f.read()
-        copy = os.environ["CRASHWATCH_HOME"] + "/workflow/crash-solve.yaml"
-        for words in ("0.0.20", "0.0.24\n"): self.version(words); self.start(); self.assertEqual(self.asked()["argv"][1], yok.WORKFLOW, words)
-        self.assertFalse(os.path.exists(copy))
-        for words in ("0.0.25", "0.0.29\n", "0.1.0", "1.0.0", "yok 0.0.30-rc.1", "what?", ""):
+        copy = os.environ["CRASHWATCH_HOME"] + "/workflow/crash-solve.yaml"; skills = os.path.dirname(yok.WORKFLOW) + "/skills/"
+        full = [line.replace("./skills/find-cause", json.dumps(skills + "find-cause")).replace("./skills/crash-report", json.dumps(skills + "crash-report")) for line in old.splitlines()]
+        for words, wanted in [(w, full) for w in ("0.0.20", "0.0.24\n")] + [(w, [l for l in full if not l.strip().startswith("dependsOn:")]) for w in ("0.0.25", "0.0.29\n", "0.1.0", "1.0.0", "yok 0.0.30-rc.1", "what?", "")]:
             self.version(words); self.start(); self.assertEqual(self.asked()["argv"][1], copy, words)
             with open(copy) as f: new = f.read()
-            self.assertEqual([l for l in old.splitlines() if not l.strip().startswith("dependsOn:")], new.splitlines()); self.assertNotIn("dependsOn:", new)
+            self.assertEqual(new.splitlines(), wanted, words); self.assertNotIn("stage: ./", new)
+        self.assertEqual("dependsOn:" in new, False)
         with open(copy, "w") as f: f.write("from an older CrashWatch")
         self.version("0.0.29"); self.start()
         with open(copy) as f: self.assertEqual(f.read(), new)
@@ -106,7 +106,7 @@ class YokTest(unittest.TestCase):
 
     def test_start(self):
         self.assertEqual(yok.start(self.folder, "crash-x", 'a "b" $(touch bad) `c`'), {"id": "r-12ab", "url": "http://127.0.0.1:5/runs/r-12ab"})
-        self.assertEqual(self.asked()["argv"], ["run", yok.WORKFLOW, "--name", "crash-x", "--no-attach", "--no-open", "--learning", "false", "--prompt", 'a "b" $(touch bad) `c`'])
+        self.assertEqual(self.asked()["argv"], ["run", os.environ["CRASHWATCH_HOME"] + "/workflow/crash-solve.yaml", "--name", "crash-x", "--no-attach", "--no-open", "--learning", "false", "--prompt", 'a "b" $(touch bad) `c`'])
         self.assertEqual((self.asked()["cwd"], self.asked()["stdin"]), (self.folder, "")); self.assertFalse(os.path.exists(os.path.join(self.folder, "bad")))
         self.assertTrue(os.path.isabs(yok.WORKFLOW) and os.path.isfile(yok.WORKFLOW))
 

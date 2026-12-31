@@ -81,16 +81,18 @@ def stop(run_id):
 
 
 def _workflow(folder):
-    """The workflow file in the form that the installed yok reads, if need be a copy in `folder`. An unreadable version counts as a new one."""
+    """A copy of the workflow file in `folder`, in the form that the installed yok reads. An unreadable version counts as a new one."""
     try:
         words = _call(["--version"], LIMIT)[1]
     except YokUnsure as e:
         raise YokError(str(e)) from None  # nothing was started yet
-    version = re.search(r"(\d+)\.(\d+)\.(\d+)", words)
-    if version and tuple(map(int, version.groups())) < WRITTEN_ORDER:
-        return WORKFLOW
     with open(WORKFLOW, encoding="utf-8") as f:
-        text = re.sub(r"^ +dependsOn: .*\n", "", f.read(), flags=re.M)
+        text = f.read()
+    # yok looks for ./skills in the app's project, so it gets the full path. A JSON string is valid in YAML too.
+    text = re.sub(r"(?<= stage: )\./(\S+)", lambda m: json.dumps(os.path.join(os.path.dirname(WORKFLOW), m.group(1))), text)
+    version = re.search(r"(\d+)\.(\d+)\.(\d+)", words)
+    if not version or tuple(map(int, version.groups())) >= WRITTEN_ORDER:
+        text = re.sub(r"^ +dependsOn: .*\n", "", text, flags=re.M)
     # A run reads its file again at every step, so the copy stays, always at the same place.
     path = os.path.join(folder, os.path.basename(WORKFLOW))
     try:

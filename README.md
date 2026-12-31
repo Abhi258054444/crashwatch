@@ -57,6 +57,8 @@ The Dashboard also writes an **App Crash Status** message from the last 7 days. 
 
 **Solve** lets Claude find the cause of a crash, fix it and test the fix. It needs [yok](https://github.com/vertexcover-io/yok), a separate free tool. Install yok and its Claude plugin (its README shows both), run `yok init` in the app's project folder, then run `crashwatch doctor`.
 
+The steps of Solve are in `crashwatch/workflows/crash-solve.yaml`, and their instructions are skills in `crashwatch/workflows/skills`. Update CrashWatch only when no Solve is running.
+
 Open a crash and click **Solve this crash**. To solve up to 5 crashes at once, click **View crashes** in the **App Crash Status** table, tick them and click **Solve**. It then works by itself:
 
 1. **Find the cause.** If the cause is not clear, no code is changed, and you get log lines to add.
