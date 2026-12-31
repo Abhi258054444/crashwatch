@@ -1,14 +1,15 @@
 import base64, datetime, http.client, json, os, tempfile, threading, unittest
 from unittest import mock
-from crashwatch import report, server, service, share, solve, store, yok
+from crashwatch import report, server, service, share, solve, store, track, yok
 from crashwatch.firebase import FirebaseError
 class FakeService:
     def __init__(s): s.log, s.fail = [], None
     def app(s, i): return next((a for a in s.apps() if a["id"] == i), None)
     def solve_list(s, i): s.log.append(("list", i)); return {"rows": [], "solve": None}
-    def solve(s, i, ids):
+    def still(s): return 0
+    def solve(s, i, ids, source="", *shown):
         if s.fail: raise s.fail
-        s.log.append(("solve", i, ids)); return {"state": "solving"}
+        s.log.append(("solve", i, ids) + ((source,) if source else ()) + shown); return {"state": "solving"}
     def solve_stop(s, i):
         if s.fail: raise s.fail
         s.log.append(("stop", i))
@@ -88,6 +89,19 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.post("/api/solve/stop", {"app": "x"}), (200, listed))
         self.assertEqual(self.svc.log, [("list", "x"), ("solve", "x", ["i1", "i2"]), ("list", "x"), ("stop", "x"), ("list", "x")])
         for path in ("list", "start"): self.assertEqual(self.post("/api/solve/" + path, {"app": "no", "issues": ["i1"]})[0], 404, path)
+    def test_solve_from_the_crash_page_and_tracking(self):
+        store.save("apps", [dict(APP, id="x")])
+        for source in ("page", "any"): self.svc.log.clear(); self.assertEqual(self.post("/api/solve/start", {"app": "x", "issues": ["i1"], "source": source})[0], 200); self.assertEqual(self.svc.log[0], ("solve", "x", ["i1"], source))
+        self.svc.log.clear(); self.post("/api/solve/start", {"app": "x", "issues": ["i1"], "source": ["bad"]}); self.assertEqual(self.svc.log[0], ("solve", "x", ["i1"]))
+    def test_the_crash_page_tells_its_version(self):
+        store.save("apps", [dict(APP, id="x")]); self.post("/api/solve/start", {"app": "x", "issues": ["i1"], "source": "page", "choice": "all", "period": "30d"}); self.assertEqual(self.svc.log[0], ("solve", "x", ["i1"], "page", "all", "30d"))
+        self.svc.log.clear(); self.post("/api/solve/start", {"app": "x", "issues": ["i1"], "source": "page", "choice": "all", "period": "9y"}); self.assertEqual(self.svc.log[0], ("solve", "x", ["i1"], "page"))
+    def test_fix_version(self):
+        store.save("apps", [dict(APP, id="x")]); self.svc.fix_version = lambda *a: self.svc.log.append(a); self.svc.tracking = lambda: {"tracking": []}; body = {"app": "x", "issue": "i1", "version": "171"}
+        self.assertEqual(self.post("/api/fix/version", body), (200, {"tracking": []})); self.assertEqual(self.svc.log, [("x", "i1", "171")])
+        self.assertEqual(self.post("/api/fix/version", dict(body, app="no"))[0], 404); self.assertEqual(self.post("/api/fix/version", body, X_CrashWatch_Token="bad")[0], 403)
+        def bad(*a): raise track.TrackError("Type a version like 171.0.")
+        self.svc.fix_version = bad; self.assertEqual(self.post("/api/fix/version", body), (400, {"error": "Type a version like 171.0."}))
     def test_solve_needs_the_token(self):
         store.save("apps", [dict(APP, id="x")])
         for path in ("list", "start", "stop"):

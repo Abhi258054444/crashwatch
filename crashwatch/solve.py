@@ -324,6 +324,9 @@ class Solver:
         self._complained = False
 
     # ---------- for the page ----------
+    def on_end(self, app_id, record):
+        """Called with the record of a run that has just ended. The service puts its own function here."""
+
     def state(self, app_id):
         self.tick()
         record = self._records()[0].get(app_id)
@@ -352,7 +355,8 @@ class Solver:
             raise SolveError(why)
         now, names = self._clock().astimezone(datetime.timezone.utc), _names_in(app["folder"])
         record = {"name": "", "app": app.get("name") or "", "runId": "", "url": "", "issues": [r["id"] for r in rows],
-                  "startedAt": now.isoformat(), "folder": app["folder"]}
+                  "startedAt": now.isoformat(), "folder": app["folder"], "from": (report or {}).get("version") or "",
+                  "rows": {r["id"]: {k: hide_emails(str(r.get(k) or "")) for k in ("place", "title", "subtitle", "uri")} for r in rows}}
         with self._lock:
             why = self._taken(app["id"])
             if why:
@@ -666,7 +670,8 @@ class Solver:
         if ended and run:
             changes["stop"] = False  # or a run that is brought back by hand would be stopped at once
         changes.update(last=last, endedAt=self._time() if ended else "")
-        self._change(app_id, name, turn, again, **changes)
+        if self._change(app_id, name, turn, again, **changes) and ended:
+            self.on_end(app_id, dict(record, **changes))  # now, because another run can take its place a moment later
         if ended:
             self._tidy()
 

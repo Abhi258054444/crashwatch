@@ -85,3 +85,10 @@ class ToolTest(unittest.TestCase):
         n = []
         c = firebase.Client("p", "a", "q", token=lambda: n.append(1) or "T", opener=lambda r, timeout: io.BytesIO(b"{}"))
         c.releases(); c.releases(); self.assertEqual(len(n), 1)
+    def test_one_crash_in_some_versions(self):
+        c, asked = firebase.Client("p", "1:2:android:3", "q"), []; now = B
+        def get(path, query): asked.append((path, query)); return {"groups": [{"version": {"displayName": "2.0 (2)"}, "metrics": [{"eventsCount": "3", "impactedUsersCount": "2", "totalUsersCount": "9"}]}, {"version": {"displayName": "1.0 (1)"}, "metrics": [{"eventsCount": "0"}]}]}
+        c._get = get; self.assertEqual({k: c.summary(now, now, ["2.0 (2)", "3.0 (3)"], "i1")[k] for k in ("crashes", "users", "totalUsers")}, {"crashes": 3, "users": 2, "totalUsers": 9})
+        self.assertEqual([x for x in asked[0][1] if "issue.id" in x[0] or "displayNames" in x[0]], [("filter.version.displayNames", "2.0 (2)"), ("filter.version.displayNames", "3.0 (3)"), ("filter.issue.id", "i1")])
+        self.assertEqual(c.versions(now, now, "i1"), {"2.0 (2)": 3}); self.assertEqual(asked[-1][0], "reports/topVersions"); self.assertIn(("filter.issue.id", "i1"), asked[-1][1])
+

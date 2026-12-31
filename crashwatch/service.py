@@ -5,7 +5,7 @@ import threading
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 
-from . import analyze, message, mirror, report, solve, store
+from . import analyze, message, mirror, report, solve, store, track
 from .firebase import Client, FirebaseError
 
 START_HOUR, TICK_SECONDS, AUTOMATIC, JOIN_SECONDS = 6, 120, 15, 180
@@ -43,7 +43,7 @@ def main_choice(app):
 
 class Service:
     def __init__(self, clock, open_page, build=fetch_report, reason=ask_claude, update_code=mirror.update, short=fetch_short,
-                 solver=solve.Solver):
+                 solver=solve.Solver, tracker=track.Tracker):
         self._events = solve.fetch_events
         self._clock, self._open, self._build, self._reason, self._update_code = clock, open_page, build, reason, update_code
         self._short = short
@@ -54,6 +54,9 @@ class Service:
         self._pool, self._prepare, self._fetch = ThreadPoolExecutor(2), ThreadPoolExecutor(2), ThreadPoolExecutor(4)
         self._solving = ThreadPoolExecutor(4)  # its own, because yok may need minutes to start a run
         self._solver = solver(clock, submit=lambda job, *args: self._submit(self._solving, job, *args))
+        self._following = ThreadPoolExecutor(1)  # its own, because reading a branch's history can take half a minute
+        self._solver.on_end = self._ended
+        self._tracker = tracker(clock, submit=lambda job, *args: self._submit(self._following, job, *args))
         self._starting = []
         self._stopped = threading.Event()
 
@@ -74,6 +77,7 @@ class Service:
         self._prepare.shutdown(wait=False)
         self._fetch.shutdown(wait=False)
         self._solving.shutdown(wait=False)
+        self._following.shutdown(wait=False)
 
     def tick(self):
         try:
@@ -108,6 +112,12 @@ class Service:
         if show and days["opened"] != today:
             if self._open() is not False:
                 store.update("days", {"opened": "", "done": {}}, lambda d: d.__setitem__("opened", today))
+        try:
+            for app in self.apps():
+                self._take(app)
+            self._tracker.tick(self.apps())
+        except Exception:
+            traceback.print_exc()
 
     # ---------- reports ----------
     def apps(self):
@@ -376,7 +386,7 @@ class Service:
                 busy, error = key in self._running or key in self._starting, self._errors.get(key)
             lines.append(dict(message.line(app, found, reported.get(app["id"]), today, period), choice=choice, busy=busy, error=error,
                               versions=(mine.get(choice) or next(iter(mine.values()), {})).get("versions", []), version=(found or {}).get("version"),
-                              solve=self._run_of(app["id"]), count=len((found or {}).get("rows", []))))
+                              solve=self._run_of(app["id"]), count=len((found or {}).get("rows", [])), **self._followed(app)))
         lines = message.arrange(lines)
         auto, mine = message.compose(lines, today, period), saved.get("text") or {}
         edited = mine.get("date") == today.isoformat()
@@ -408,7 +418,7 @@ class Service:
         rows = [dict({k: row.get(k, v) for k, v in LISTED.items()}, **self._why((app_id, row["id"], row.get("version") or ""), pending, failed), blocked=solve.blocked(row), new=message.is_new(row, found.get("version"), reported, today))
                 for row in found.get("rows", [])]
         return {"title": message.line(app, None, None, today)["title"], "version": found.get("version"), "period": self._period(), "rows": rows,
-                "busy": busy, "error": error, "noCode": app.get("folder") == "", "off": self._solver.off(app), "solve": self._run_of(app_id)}
+                "busy": busy, "error": error, "noCode": app.get("folder") == "", "off": self._solver.off(app), "solve": self._run_of(app_id), "still": self.still()}
 
     def solve_explain(self, app_id, issue_id, again=False):
         """Explain a crash of this list, which may be of another version or period than the app's own page."""
@@ -436,6 +446,62 @@ class Service:
                     self._pending.discard(key)
         self._explain(app, ready)
 
+    # ---------- solved crashes ----------
+    def _take(self, app):
+        """Follow what the app's last run fixed. Only that run is saved, so this is asked before a new one takes its place."""
+        saved = store.load("solves", {})
+        self._follow(app, saved.get(app["id"]) if isinstance(saved, dict) else None)
+
+    def _ended(self, app_id, record):
+        try:
+            if self.app(app_id):
+                self._follow(self.app(app_id), record)
+        except Exception:  # the run's own state is saved in any case
+            traceback.print_exc()
+
+    def _follow(self, app, record):
+        if not isinstance(record, dict) or not isinstance(record.get("last"), dict):
+            return
+        if "rows" not in record:  # a run from before crashes were followed
+            reports = [*store.load("reports", {}).get(app["id"], {}).values(), *store.load("periods", {}).get(app["id"], {}).values()]
+            # Rows of an old saved period can lack everything but the ID, so a fuller one wins.
+            record = dict(record, rows={row["id"]: row for row in sorted((row for found in reports for row in found.get("rows", [])), key=lambda row: bool(row.get("title")))})
+        self._tracker.take(app, record)
+
+    def _fixes(self, app):
+        try:
+            self._take(app)
+            about = {"app": app["id"], "appName": app.get("name") or "", "platform": app.get("platform"), "branchName": app.get("branch") or "master",
+                     "noCode": not app.get("folder"), "off": self._solver.off(app)}
+            return {"fixes": [dict(entry, **about) for entry in self._tracker.list(app["id"])], "versions": self._tracker.versions(app["id"])}
+        except Exception:
+            traceback.print_exc()
+            return {"fixes": [], "versions": []}
+
+    def tracking(self):
+        """Every solved crash of every app, for the page that follows them."""
+        found, known = [], {}
+        for app in self.apps():
+            own = self._fixes(app)
+            known[app["id"]] = own["versions"]
+            found += own["fixes"]
+        return {"tracking": found, "versions": known, "still": sum(e["state"] == "still" for e in found)}
+
+    def still(self):
+        """How many solved crashes happen again, in all apps. It is on every page."""
+        try:
+            return sum(self._tracker.still(app["id"]) for app in self.apps())
+        except Exception:
+            traceback.print_exc()
+            return 0
+
+    def _followed(self, app):
+        fixes = self._fixes(app)["fixes"]
+        return {"fixes": len(fixes), "still": sum(e["state"] == "still" for e in fixes)}
+
+    def fix_version(self, app_id, issue, version):
+        self._tracker.set_version(self._known(app_id), issue, version)
+
     def _run_of(self, app_id):
         """What the page shows about the app's run. A broken record must not take the Dashboard down."""
         try:
@@ -444,9 +510,35 @@ class Service:
             traceback.print_exc()
             return None
 
-    def solve(self, app_id, ids):
+    def solve(self, app_id, ids, source="", choice="", period=""):
+        """The list for Solve shows the message's report. The page of one crash tells its own version and period, and Tracking has none."""
         app = self._known(app_id)
-        return self._solver.start(app, self._message_report(app), self._period(), ids)
+        fixes = self._fixes(app)["fixes"]
+        if source == "page":
+            period = period or self.period(app_id)
+            found = self._saved(app_id, choice or self.choice(app_id), period)
+        elif source == "any":
+            found, period = self._report_again(app_id, ids, fixes)
+        else:
+            found, period = self._message_report(app), self._period()
+        return self._solver.start(app, found, period, ids)
+
+    def _report_again(self, app_id, ids, fixes):
+        """A report to solve a crash again from. Only a version in which it still happens tells what the fix has missed."""
+        fix = next((f for f in fixes if [f["issue"]] == ids and f["state"] == "still"), None)
+        seen = [s[0] for s in ((fix or {}).get("after") or {}).get("seen") or []]  # the one with the most crashes first
+        if not seen:
+            raise solve.SolveError("This crash is not happening any more in a version with the fix.")
+        saved = [(r, "7d") for r in store.load("reports", {}).get(app_id, {}).values()]
+        for views in (store.load("periods", {}).get(app_id, {}), store.load(_view_file(app_id), {})):
+            saved += [(r, name.rpartition("|")[2]) for name, r in views.items()]
+        rows = [(r, p, row) for r, p in saved for row in r.get("rows", []) if row["id"] == fix["issue"] and row.get("title")]
+        fit = [f for f in rows if f[0].get("version") in seen and f[1] in report.PERIODS and f[0].get("fetchedAt")]
+        if fit:
+            return max(fit, key=lambda f: f[0]["fetchedAt"])[:2]
+        # No page has shown that version yet, so its crashes are fetched for this run alone.
+        row = max(rows, key=lambda f: f[0].get("fetchedAt") or "")[2] if rows else {k: fix.get(k) or "" for k in ("place", "title", "subtitle", "uri")}
+        return {"version": seen[0], "fetchedAt": self._clock().isoformat(), "rows": [dict(row, id=fix["issue"])]}, "90d"
 
     def solve_stop(self, app_id):
         self._solver.stop(app_id)
@@ -485,7 +577,13 @@ class Service:
         if state["period"] != "7d" and not state["report"] and not state["busy"] and not state["error"]:
             self.start(app_id, None, state["period"])
             state = self.state(app_id)
-        return state
+        app = self.app(app_id)
+        if not app:
+            return state
+        if state["report"]:
+            for row in state["report"]["rows"]:
+                row["blocked"] = solve.blocked(row)
+        return dict(state, solve=self._run_of(app_id), off=self._solver.off(app), fixes=self._fixes(app)["fixes"], still=self.still())
 
     def state(self, app_id, period=None):
         app = self.app(app_id) or {}

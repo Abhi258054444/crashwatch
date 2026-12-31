@@ -79,6 +79,12 @@ class ReportTest(unittest.TestCase):
         self.assertEqual((row["logs"], row["keys"]), ([{"time": "2026-12-27T16:08:20Z", "text": "opened"}], {"tool": "logo"}))
         self.assertEqual((row["facts"]["memory"], row["facts"]["state"], row["facts"]["orientation"]), ({"used": 3, "free": 1}, "FOREGROUND", "PORTRAIT"))
         self.assertNotIn("SECRET", json.dumps(row))
+    def test_crash_in_a_system_library(self):
+        from tests.test_analyze import THREADS
+        event = dict(THREADS, blameFrame={"symbol": "objc_class::realizeIfNeeded()", "library": "libobjc.A.dylib"}, eventTime="2026-12-29T01:00:00Z"); issue = dict(title="[libobjc.A.dylib] objc_class::realizeIfNeeded()", subtitle="EXC", id="i", users=1, crashes=1, signals=[], uri="")
+        row = report._row(dict(APP, platform="ios"), issue, [event], "2 (2)"); self.assertEqual((row["place"], row["library"]), ("objc_class::realizeIfNeeded()", "libobjc.A.dylib")); self.assertEqual(row["events"][0]["own"], [3]); self.assertIn("EditVC.tap()", row["events"][0]["trace"])
+        self.assertEqual([t["crashed"] for t in row["event"]["threads"]], [True], "the other threads are large and tell nothing")
+        for title, place in (("[QuartzCore] CA::Layer::sublayers()", "CA::Layer::sublayers()"), ("[DemoApp] SavedPhotosVC.swift - SavedPhotosVC.changed(index:)", "SavedPhotosVC.changed(index:)"), ("[A.b] ", "[A.b]"), ("com.ui.Editor.save", "Editor.save"), ("[libobjc.A.dylib] class_createInstance", "class_createInstance")): self.assertEqual(report._row(APP, dict(issue, title=title), [], "")["place"], place, title)
     def test_nothing_recorded(self):
         with mock.patch.object(Fake, "events", lambda s, i, version=None, *dates: []): row = report.build(APP, Fake(), "latest", NOW)["rows"][0]
         self.assertEqual((row["events"], row["time"], row["event"]), ([], "", {}))

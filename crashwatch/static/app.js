@@ -6,16 +6,16 @@ let data = null, view = 'report', filter = 'all', drawn = '', timer = 0, busy = 
 let query = '', sort = 'priority', showAll = false, listTop = 0;
 const PAGE = 25;
 // What is open on the page of one crash.
-const FRESH = { event: 0, tab: 'trace', group: 'devices', kind: 'all', find: '', all: false, open: [] };
+const FRESH = { event: 0, tab: 'trace', kind: 'all', find: '', all: false, open: [], unfolded: [] };
 let at = { ...FRESH }, records = { key: '', list: null };
 const show = change => { at = { ...at, ...change }; draw(); };
-// The address says what is open: nothing for the dashboard, #app/ID for one app, #app/ID/crash/ID for one crash, #solve/ID to solve crashes of one app.
+// The address says what is open: nothing for the dashboard, #app/ID for one app, #app/ID/crash/ID for one crash, #solve/ID to solve crashes of one app, #tracking for the solved ones.
 // This makes the browser's Back button work.
-const route = (hash = location.hash) => { const m = hash.match(/^#app\/([^/]+)(?:\/crash\/(.+))?$/) || []; return { app: m[1] || '', crash: m[2] || '', solve: (hash.match(/^#solve\/([^/]+)$/) || [])[1] || '' }; };
+const route = (hash = location.hash) => { const m = hash.match(/^#app\/([^/]+)(?:\/crash\/(.+))?$/) || []; return { app: m[1] || '', crash: m[2] || '', solve: (hash.match(/^#solve\/([^/]+)$/) || [])[1] || '', tracking: hash === '#tracking' }; };
 const selected = () => route().crash;
 const open = id => { location.hash = 'app/' + route().app + (id ? '/crash/' + id : ''); };
 const closeCrash = () => history.replaceState(null, '', '#app/' + route().app);
-const goHome = () => { if (location.hash) location.hash = ''; else { view = 'report'; drawn = ''; load(); } };
+const goTo = hash => { if (location.hash.slice(1) !== hash) location.hash = hash; else { view = 'report'; drawn = ''; load(); } };
 
 
 // All text goes in as text nodes, so crash data can never become page markup.
@@ -51,6 +51,7 @@ async function load() {
   clearTimeout(timer);
   const turn = ++asked;
   if (route().solve) return loadList(route().solve, turn);
+  if (route().tracking) return loadTracking(turn);
   let wait = 60000;
   try {
     const id = route().app, fresh = await api(id ? '/api/state?app=' + encodeURIComponent(id) : '/api/overview');
@@ -61,6 +62,7 @@ async function load() {
     const s = data.state;
     if (data.cards) wait = data.cards.some(c => c.busy) || data.message && data.message.lines.some(l => l.busy) ? 800 : data.cards.some(c => !c.report && !c.error) ? 2500 : data.message && data.message.lines.some(l => live(l.solve)) ? 10000 : 60000;
     if (s && (s.busy || s.report && s.report.rows.length && !s.code || !s.report && !s.error || s.report && s.report.rows.some(r => r.reasonState === 'analyzing'))) wait = s.busy ? 600 : 2500;
+    else if (s && route().crash && (live(s.solve) || s.off && s.off !== NO_CODE || (s.fixes || []).some(f => f.busy))) wait = 10000;
   } catch (e) { if (turn !== asked) return; say(e.message); }
   timer = setTimeout(load, wait);
 }
@@ -82,16 +84,16 @@ const choosePeriod = period => { closeCrash(); showAll = false; fetchNow('/api/p
 // The dashboard shows only the name of a run's state, so a new step does not rebuild it under the user's hands.
 const seen = () => data && data.message ? { ...data, message: { ...data.message, lines: data.message.lines.map(l => ({ ...l, solve: l.solve && [live(l.solve), runName(l.solve)] })) } } : data;
 function draw(force) {
-  const key = JSON.stringify([seen(), filter, selected(), busy, query, sort, showAll, at, records, waiting, asking, problem, [...opened]]);
+  const key = JSON.stringify([seen(), filter, selected(), busy, query, sort, showAll, at, records, waiting, asking, problem, change, [...opened], shown]);
   if (!force && key === drawn) return;
   drawn = key;
   const focus = document.activeElement && document.activeElement.id;
   drawBar();
   if (!data.apps.length) return showSetup();
-  const box = ['search', 'find', 'message'].includes(focus) && $(focus), range = box && [box.selectionStart, box.selectionEnd, box.selectionDirection];
+  const box = (['search', 'find', 'message'].includes(focus) || /^fix-text-/.test(focus)) && $(focus), range = box && [box.selectionStart, box.selectionEnd, box.selectionDirection];
   const top = scrollY, side = ['code', 'trace', 'message'].map(id => $(id) && [id, $(id).scrollLeft, $(id).scrollTop]);
   document.body.className = '';
-  main.replaceChildren(...(data.solving ? solvePage() : data.state ? report() : dashboard()));
+  main.replaceChildren(...(data.solving ? solvePage() : data.tracking ? trackingPage() : data.state ? report() : dashboard()));
   paintTicks();
   if (focus && $(focus)) $(focus).focus({ preventScroll: true });
   if (range && $(focus)) $(focus).setSelectionRange(...range);
@@ -100,14 +102,14 @@ function draw(force) {
   for (const [id, x, y] of side.filter(Boolean)) if ($(id)) $(id).scrollTo(x, y);
 }
 function drawBar() {
-  const s = data && data.state;
-  const kids = [el('h1', {}, 'CrashWatch')], cards = view === 'report' && data && data.cards;
-  if (cards && cards.length) {
-    const working = cards.some(c => c.busy), last = cards.map(c => c.report ? c.report.fetchedAt : '').sort()[0];
-    kids.push(el('span', { cls: 'updated', role: 'status' }, working ? 'Getting the latest numbers from Firebase...' : last ? 'Updated ' + when(last) : ''),
-      el('button', { id: 'refresh', disabled: working, onclick: refreshAll }, working ? 'Refreshing...' : 'Refresh all'));
+  const s = data && data.state, kids = [el('h1', {}, 'CrashWatch')], cards = view === 'report' && data && data.cards;
+  if (data && data.apps.length) {
+    const still = s ? s.still : data.still;
+    const tab = (id, on, go, ...text) => el('button', { id, 'aria-current': on && 'page', onclick: go }, text);
+    kids.push(el('nav', { cls: 'nav', 'aria-label': 'Pages' }, tab('home', cards, () => goTo(''), 'Dashboard'),
+      tab('tracking-link', view === 'report' && data.tracking, () => goTo('tracking'), 'Tracking', still > 0 && el('span', { cls: 'count', title: plural(still, 'solved crash') + ' still happening' }, String(still))),
+      tab('nav', view === 'setup', showSetup, 'Setup')));
   }
-  if (data && (s || data.solving) && view === 'report') kids.push(el('button', { id: 'home', onclick: goHome }, 'Dashboard'));
   if (s && view === 'report') {
     kids.push(data.apps.length < 2 ? el('strong', {}, data.apps[0].name) : pick('app', 'App', data.apps.map(a => [a.id, a.name + (a.platform === 'ios' ? ' (iOS)' : '')]), s.id, v => { showAll = false; location.hash = 'app/' + v; }));
     kids.push(versionMenu('version', 'Version', s, chooseVersion), pick('period', 'Time period', PERIODS, s.period || '7d', choosePeriod));
@@ -115,13 +117,17 @@ function drawBar() {
     kids.push(el('span', { cls: 'updated', role: 'status' }, working ? 'Getting ' + choiceName(s) + ' from Firebase...' : s.report ? 'Updated ' + when(s.report.fetchedAt) : ''));
     kids.push(el('button', { id: 'refresh', disabled: !!working, onclick: () => fetchNow('/api/refresh', { app: s.id, wait: false, period: s.period }) }, working ? 'Refreshing...' : 'Refresh'));
   }
-  if (data && data.apps.length) kids.push(el('button', { id: 'nav', onclick: () => { if (view === 'report') showSetup(); else { view = 'report'; drawn = ''; load(); } } }, view === 'report' ? 'Setup' : 'Back'));
+  if (cards && cards.length) {
+    const working = cards.some(c => c.busy), last = cards.map(c => c.report ? c.report.fetchedAt : '').sort()[0];
+    kids.push(el('span', { cls: 'updated', role: 'status' }, working ? 'Getting the latest numbers from Firebase...' : last ? 'Updated ' + when(last) : ''),
+      el('button', { id: 'refresh', disabled: working, onclick: refreshAll }, working ? 'Refreshing...' : 'Refresh all'));
+  }
   bar.replaceChildren(...kids);
   $('loading').hidden = !(view === 'report' && (s && (s.busy || busy) || cards && cards.some(c => c.busy) || data && data.list && data.list.busy));
 }
 function versionMenu(id, label, s, change) {
   const list = s.versions || [], used = s.report && s.report.version || s.version;
-  const options = [s.main === 'busiest' && ['busiest', 'Most used' + (s.choice === 'busiest' && used ? ': ' + used : ' version')], ['latest', 'Latest release' + (list[0] ? ': ' + list[0] : '')], s.all !== false && ['all', 'All versions'], ...list.slice(1).map(v => [v, v])].filter(Boolean);
+  const options = [s.main === 'busiest' && ['busiest', 'Most used' + (s.choice === 'busiest' && used ? ': ' + used : ' version')], ['latest', 'Latest release' + (list[0] ? ': ' + list[0] : '')], ['all', 'All versions'], ...list.slice(1).map(v => [v, v])].filter(Boolean);
   if (!options.some(o => o[0] === s.choice)) options.push([s.choice, s.choice]);
   return pick(id, label, options, s.choice, change);
 }
@@ -245,7 +251,7 @@ function messageBox(m) {
     el('div', { cls: 'two' }, el('textarea', { id: 'message', 'aria-label': 'Message for your manager', spellcheck: 'false', rows: Math.max(14, m.auto.split('\n').length + 2), value: text, oninput: e => {
       typed = e.target.value; reset.hidden = false; clearTimeout(saving); saving = setTimeout(() => keepText(typed), 500); } }),
       el('div', {}, el('table', {}, el('thead', {}, el('tr', {}, ['App', 'Version', 'Impact', 'Why', 'Action'].map(t => el('th', { scope: 'col', cls: t === 'Action' && 'c-action' }, t)))),
-        el('tbody', {}, m.lines.map(l => el('tr', {}, el('th', { scope: 'row' }, l.title), el('td', {}, versionMenu('m-' + l.id, 'Version of ' + l.title + ' in the message', { ...l, main: l.platform === 'ios' ? 'busiest' : 'latest', all: false }, v => messageVersion(l, v))),
+        el('tbody', {}, m.lines.map(l => el('tr', {}, el('th', { scope: 'row' }, l.title), el('td', {}, versionMenu('m-' + l.id, 'Version of ' + l.title + ' in the message', { ...l, main: l.platform === 'ios' ? 'busiest' : 'latest' }, v => messageVersion(l, v))),
           el('td', {}, !l.busy && l.impact && el('span', { cls: IMPACT[l.impact][0] }, IMPACT[l.impact][1])), el('td', { cls: 'soft' }, l.busy ? 'Loading...' : l.stale && l.error ? l.error.text : l.why), el('td', { cls: 'c-action' }, action(l)))))),
         el('p', { cls: 'soft from' }, 'You can edit the text before copying. Crashes in a copied message count as old from the next day.'))));
 }
@@ -320,7 +326,8 @@ const rich = t => t.split(/`([^`]+)`/).map((part, i) => i % 2 ? el('span', { cls
 const indent = lines => Math.min(...lines.filter(l => l.trim()).map(l => l.length - l.trimStart().length), 99);
 const short = place => place.replace(/\.(java|kt|swift|mm?)(?=:\d+$)/, '');
 const lastPart = v => v.replace(/ \(.*/, '');
-const versions = x => x.firstVersion && x.lastVersion && lastPart(x.firstVersion) !== lastPart(x.lastVersion) ? lastPart(x.firstVersion) + ' to ' + lastPart(x.lastVersion) : lastPart(x.lastVersion || x.firstVersion || x.version || '');
+// Firebase tells where a crash was seen first and last, and the first one can be the newer version.
+const versions = x => x.firstVersion && x.lastVersion && lastPart(x.firstVersion) !== lastPart(x.lastVersion) ? [x.firstVersion, x.lastVersion].map(lastPart).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).join(' to ') : lastPart(x.lastVersion || x.firstVersion || x.version || '');
 const errorName = x => (x.subtitle.split(' - ')[0].split('.').pop() || x.title).trim();
 function row(x) {
   const state = x.reason ? x.reason.what.replace(/`/g, '') : x.reasonState === 'analyzing' ? 'Analyzing...' : errorName(x);
@@ -331,7 +338,7 @@ function row(x) {
 }
 
 // ---------- solve ----------
-const MOST = 5;
+const MOST = 5, NO_CODE = 'Add this app\'s code folder in Setup.';
 const RUN = { solving: ['', 'Solving'], question: ['maybe', 'Needs an answer'], paused: ['maybe', 'Paused'], ready: ['good', 'Ready to test'], approved: ['good', 'Fixed'],
   unchanged: ['', 'No code changed'], stopped: ['', 'Stopped'], failed: ['bad', 'Failed'] };
 const RESULT = { proven: ['good', 'Fixed and proven'], simple: ['good', 'Fixed, QA skipped (simple check)'], not_proven: ['maybe', 'Fixed, not proven'], already_fixed: ['good', 'Already fixed on master'], not_fixed: ['bad', 'Not fixed'] };
@@ -346,8 +353,9 @@ let asking = '', problem = null, left = null;
 const picked = () => data.list.rows.filter(x => !x.blocked && (ticks[data.solving] || []).includes(x.id)).map(x => x.id);
 
 function action(l) {
-  if (!l.count && !live(l.solve)) return l.busy ? '' : '\u2013';
+  if (!l.count && !live(l.solve) && !l.fixes) return l.busy ? '' : '\u2013';
   return [el('button', { id: 'solve-' + l.id, 'aria-label': 'View crashes of ' + l.title, onclick: () => { location.hash = 'solve/' + l.id; } }, 'View crashes'),
+    l.still > 0 && el('p', { cls: 'bad' }, l.still.toLocaleString() + ' still happening'),
     l.solve && el('p', { cls: runColor(l.solve) || 'soft' }, runName(l.solve))];
 }
 async function loadList(id, turn) {
@@ -363,7 +371,7 @@ async function loadList(id, turn) {
     if (!base) { say(e.message); timer = setTimeout(load, 10000); return; }
     const same = base.solving === id && base.list;
     if (same) say(e.message);
-    else data = { apps: base.apps, ready: base.ready, limits: base.limits, solving: id, list: null, error: e.message };
+    else data = { apps: base.apps, ready: base.ready, limits: base.limits, still: base.still, solving: id, list: null, error: e.message };
     if (view === 'report') draw();
     if (same) reloadLater();
   }
@@ -371,7 +379,7 @@ async function loadList(id, turn) {
 function showList(id, list, base, quiet) {
   asked++; // an answer that is still on its way is older than this one
   const old = data && data.solving === id && data.list;
-  data = { apps: base.apps, ready: base.ready, limits: base.limits, solving: id, list };
+  data = { apps: base.apps, ready: base.ready, limits: base.limits, still: list.still, solving: id, list };
   if (!list.busy) ticks[id] = (ticks[id] || []).filter(i => list.rows.some(x => x.id === i && !x.blocked));
   if (view === 'report') draw();
   if (!quiet && old && list.solve && runName(old.solve) !== runName(list.solve)) say(list.title + ': ' + runName(list.solve));
@@ -381,6 +389,21 @@ const explaining = () => data.list.rows.some(x => x.reasonState === 'analyzing')
 function reloadLater() {
   clearTimeout(timer);
   if (view === 'report' && !document.hidden && (data.list.busy || data.list.off || live(data.list.solve) || explaining())) timer = setTimeout(load, explaining() ? 3000 : 10000);
+}
+// Start or stop a run from the page of one crash or from Tracking. `on` is the crash that shows what went wrong.
+async function sendFrom(app, on, what, body) {
+  if (waiting[app]) return false;
+  waiting[app] = what; problem = null;
+  asked++; clearTimeout(timer);
+  const from = location.hash;
+  draw();
+  let error = '';
+  try { await api('/api/solve/' + what, { app, ...body }); } catch (e) { error = e.message; }
+  delete waiting[app]; asking = '';
+  if (location.hash !== from || view !== 'report') { if (error) say(error); if (view === 'report') load(); return false; }
+  if (error) problem = { what, text: error, on };
+  await load();
+  return !error && location.hash === from && view === 'report';
 }
 async function send(what, body) {
   const app = data.solving;
@@ -412,23 +435,134 @@ function solvePage() {
   const period = (PERIODS.find(p => p[0] === l.period) || PERIODS[1])[1].toLowerCase();
   if (l.error && !l.busy) top.push(el('div', { cls: 'notice bad' }, el('p', {}, el('strong', {}, l.error.text)), l.rows.length > 0 && el('p', {}, 'This is the last good list. It may be out of date.')));
   return [el('div', { cls: 'page top' }, el('header', { cls: 'solve-title' }, el('h2', {}, l.title), el('p', { cls: 'soft' }, (l.version ? 'Version ' + l.version : 'All versions') + ', ' + period)),
-    top, l.solve && runCard(l), l.rows.length ? solveList(l) : l.busy ? el('div', { cls: 'card', 'aria-label': 'Loading' }, block('short'), [0, 1, 2, 3].map(() => block('line-row')))
+    top, l.solve && runCard(l.solve, data.solving, { rows: l.rows, stop: () => send('stop', {}) }), l.rows.length ? solveList(l) : l.busy ? el('div', { cls: 'card', 'aria-label': 'Loading' }, block('short'), [0, 1, 2, 3].map(() => block('line-row')))
       : !l.error && el('p', { cls: 'card clean' }, l.version ? 'No open crashes in the ' + period + '.' : 'There are no numbers yet. Press Refresh all on the Dashboard.'))];
 }
-function runCard(l) {
-  const run = l.solve, name = runName(run), going = live(run), stopping = waiting[data.solving] === 'stop' || run.text === 'Stopping', sure = going && asking === run.branch;
+// ---------- solved crashes ----------
+let change = null; // the solved crash whose version is being changed: { app, issue, text, error, wait }
+const day = t => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
+const bare = v => v.split(' (')[0];
+function fixState(f) {
+  if (f.state === 'still') return ['bad', 'Still happening' + (f.after.seen.length ? ' in ' + f.after.seen.map(s => bare(s[0])).join(', ') : '')];
+  if (f.state === 'gone') return ['good', 'Gone'];
+  if (f.state === 'so_far') return ['going', f.done ? 'No crash in 90 days' : 'No crash so far'];
+  if (f.state === 'waiting') return ['maybe', f.version ? 'Waiting for release of ' + bare(f.version) : f.unreadable ? 'Merged. Which version has this fix?' : 'Waiting for the next release'];
+  return ['maybe', 'Merge the fix branch'];
+}
+function fixNotes(f) {
+  const notes = f.state === 'still' && f.after.seen.length ? [f.after.seen.map(s => plural(s[1], 'crash') + ' in ' + bare(s[0])).join(', ') + '.'] : [], merged = f.mergedAt && 'Merged ' + day(f.mergedAt) + '.';
+  if (f.by === 'hand') notes.push('Set by you: ' + f.version + '.', f.state === 'waiting' && !f.version.includes('(') ? 'If it is live already, type it as Firebase shows it, such as 171.0 (171).' : '');
+  else if (f.noCode) notes.push('This app has no code folder, so CrashWatch cannot look for the fix. Press Change version when it is released.');
+  else if (f.state === 'not_found') notes.push('The fix is on the branch ' + f.branch + ' and was not found in ' + f.branchName + ' yet. If it was copied by hand or squashed with other changes, press Change version.');
+  else notes.push([merged, f.version && 'Version found automatically.'].filter(Boolean).join(' '));
+  if (f.state === 'so_far' && !f.done && f.need) notes.push(f.after.all < f.need ? 'Gone is shown after ' + f.need.toLocaleString() + ' users without this crash.' : 'Enough users. Gone is shown after at least 7 days without this crash.');
+  if (f.state === 'so_far' && !f.need) notes.push('There are no numbers from before the fix to compare with.');
+  if (f.state === 'still' && f.by !== 'hand' && merged) notes.push('If this build was made before the merge on ' + day(f.mergedAt) + ', change the version.');
+  return notes.filter(Boolean);
+}
+// ---------- tracking ----------
+let shown = ''; // the solved crash whose row is open
+const GROUPS = [['Still happening', 'bad', ['still']], ['No crash so far', '', ['so_far']], ['Waiting for you to merge or release', '', ['waiting', 'not_found']], ['Gone', 'good', ['gone']]];
+const groupOf = f => GROUPS.findIndex(g => g[2].includes(f.state));
+async function loadTracking(turn) {
+  try {
+    const fresh = await api('/api/tracking');
+    if (turn === asked) showTracking(fresh);
+  } catch (e) {
+    if (turn !== asked) return;
+    if (!data || data.tracking && !data.error) say(e.message);
+    else { data = { apps: data.apps, ready: data.ready, limits: data.limits, still: data.state ? data.state.still : data.still, tracking: [], versions: {}, error: e.message }; if (view === 'report') draw(); }
+    timer = setTimeout(load, 10000);
+  }
+}
+function showTracking(fresh) {
+  asked++; clearTimeout(timer); // an answer that is still on its way is older than this one
+  data = { ...(data && { apps: data.apps, ready: data.ready, limits: data.limits }), ...fresh };
+  if (view === 'report') draw();
+  if (view === 'report' && !document.hidden) timer = setTimeout(load, data.tracking.some(f => f.busy) ? 3000 : 60000);
+}
+function trackingPage() {
+  const all = data.tracking.map((f, i) => [f, i]).sort((a, b) => groupOf(a[0]) - groupOf(b[0]) || a[1] - b[1]).map(p => p[0]);
+  return [el('div', { cls: 'page top' }, el('h2', {}, 'Tracking'), el('p', { cls: 'soft' }, 'Every crash you solved, and whether it is really gone for your users. Checked once a day.'),
+    data.error ? el('div', { cls: 'notice bad' }, el('p', {}, data.error), el('p', {}, el('button', { id: 'try-again', onclick: load }, 'Try again')))
+    : !all.length ? el('p', { cls: 'card clean' }, 'No solved crashes yet. Open a crash and press Solve this crash.')
+    : [el('div', { cls: 'sum' }, GROUPS.map(([name, color], i) => { const n = all.filter(f => groupOf(f) === i).length; return el('div', { cls: 'card' + (n ? ' ' + color : '') }, el('b', {}, String(n)), el('span', {}, name)); })),
+      el('section', { cls: 'card track-list', id: 'fixes', 'aria-label': 'Solved crashes' }, el('table', {}, el('thead', {}, el('tr', {}, ['Crash', 'App', 'Status', 'Before the fix', 'After the fix'].map(h => el('th', { scope: 'col' }, h)))), el('tbody', {}, all.map(trackRow))))])];
+}
+const count = v => (v || 0).toLocaleString();
+const errorLine = f => (f.subtitle || '').split(' - ')[0].split('.').pop();
+function trackRow(f) {
+  const [color, text] = fixState(f), a = f.after, b = f.before, isOpen = shown === f.issue, flip = () => { shown = isOpen ? '' : f.issue; draw(); };
+  const cell = (label, users, of) => el('td', { 'data-label': label }, users, el('small', {}, of));
+  return [el('tr', { cls: 'track-row' + (isOpen ? ' on' : ''), onclick: flip }, el('td', {}, el('button', { id: 'track-' + f.issue, cls: 'row', 'aria-expanded': String(isOpen) }, short(f.place || f.title || 'Unknown place')), el('small', {}, errorLine(f))),
+    el('td', {}, f.appName + (f.platform === 'ios' ? ' (iOS)' : '')),
+    el('td', {}, el('span', { cls: 'st ' + color }, text), f.state === 'not_found' && el('small', {}, f.branch), f.state === 'gone' && f.liveAt && el('small', {}, 'since ' + bare(f.version) + ', ' + day(f.liveAt)),
+      f.state === 'so_far' && !f.done && f.need > 0 && [el('div', { cls: 'track' }, el('i', { css: { width: Math.min(100, a.all / f.need * 100) + '%' } })), el('small', {}, count(a.all) + ' of about ' + count(f.need) + ' users needed')]),
+    b ? cell('Before the fix', plural(b.users || 0, 'user'), 'of ' + count(b.all) + ' on ' + bare(b.version)) : el('td', { cls: 'soft', 'data-label': 'Before the fix' }, 'No numbers'),
+    a ? cell('After the fix', plural(a.users || 0, 'user'), 'of ' + count(a.all) + ' on ' + bare(f.version) + ' and later') : el('td', { cls: 'soft', 'data-label': 'After the fix' }, 'Not released yet')),
+  isOpen && el('tr', { cls: 'track-open' }, el('td', { colspan: '5' }, trackDetails(f)))];
+}
+function trackDetails(f) {
+  const a = f.after, b = f.before, wait = waiting[f.app] === 'start', again = f.state === 'still', error = problem && problem.on === f.issue && problem.text;
+  const part = (title, big, ...kids) => el('div', {}, el('h3', {}, title), big && el('p', { cls: 'much' }, big), kids);
+  return [el('div', { cls: 'three' }, b && part('Before, version ' + bare(b.version), plural(b.crashes || 0, 'crash') + ', ' + plural(b.users || 0, 'user')),
+    a && part('After, version ' + bare(f.version) + ' and later', plural(a.crashes || 0, 'crash') + ', ' + plural(a.users || 0, 'user')),
+    part(again ? 'Where to look' : 'What is known', '', f.subtitle && el('p', { cls: 'error' }, f.subtitle), fixNotes(f).map(t => el('p', {}, t)), f.problem && el('p', { cls: 'bad' }, 'The last check failed. ' + f.problem),
+      el('p', { cls: 'soft' }, f.busy ? 'Checking...' : f.checkedAt ? 'Checked ' + when(f.checkedAt) : 'Not checked yet'))),
+  change && change.app === f.app && change.issue === f.issue ? fixForm(f) : el('div', { cls: 'actions' },
+    again && el('button', { id: 'again-' + f.issue, cls: 'primary', disabled: wait || !!f.off, onclick: async () => { if (await sendFrom(f.app, f.issue, 'start', { issues: [f.issue], source: 'any' })) location.hash = 'solve/' + f.app; } }, wait ? 'Starting...' : 'Solve again'),
+    /^https:\/\//.test(f.uri) && el('a', { cls: 'button', id: 'fix-open-' + f.issue, href: f.uri, target: '_blank', rel: 'noopener' }, 'Open in Firebase'),
+    el('button', { id: 'fix-change-' + f.issue, onclick: () => { change = { app: f.app, issue: f.issue, text: '', error: '' }; draw(); $('fix-text-' + f.issue).focus(); } }, 'Change version')),
+  error ? el('p', { cls: 'bad', role: 'alert' }, error) : again && f.off && el('p', { cls: 'soft' }, f.off)];
+}
+function fixForm(f) {
+  const id = f.issue, mine = change, save = async version => {
+    if (mine.wait) return;
+    mine.wait = true; draw();
+    let fresh = null;
+    try { fresh = await api('/api/fix/version', { app: mine.app, issue: id, version }); } catch (e) { mine.error = e.message; }
+    mine.wait = false;
+    if (fresh && change === mine) change = null;
+    if (!route().tracking || !data || !data.tracking) return;
+    if (fresh) showTracking(fresh); else if (view === 'report') draw();
+    const target = $((fresh ? 'fix-change-' : 'fix-text-') + id);
+    if (target) target.focus();
+  };
+  return el('form', { cls: 'fix-form', onsubmit: e => { e.preventDefault(); if (mine.text.trim()) save(mine.text); } },
+    el('label', { for: 'fix-text-' + id }, 'First version that has this fix'),
+    el('div', { cls: 'actions' }, el('input', { id: 'fix-text-' + id, list: 'fix-versions', value: mine.text, placeholder: 'For example 171.0', autocomplete: 'off', maxlength: '40', oninput: e => { mine.text = e.target.value; } }),
+      el('datalist', { id: 'fix-versions' }, ((data.versions || {})[f.app] || []).map(v => el('option', { value: v }))),
+      el('button', { id: 'fix-save-' + id, cls: 'primary', disabled: !!mine.wait }, mine.wait ? 'Saving...' : 'Save'),
+      f.by === 'hand' && el('button', { type: 'button', id: 'fix-auto-' + id, disabled: !!mine.wait, onclick: () => save('') }, 'Find it automatically'),
+      el('button', { type: 'button', id: 'fix-cancel-' + id, onclick: () => { change = null; draw(); $('fix-change-' + id).focus(); } }, 'Cancel')),
+    mine.error && el('p', { cls: 'bad', role: 'alert' }, mine.error));
+}
+const STAGES = [['Find the cause', ['ticket-fetcher', 'create-workspace', 'find-cause']], ['Fix it', ['fix-crash']], ['Review', ['crash-review', 'review-fix', 'needs-qa']], ['Test, if needed', ['crash-qa', 'qa-fix']], ['Report', ['report']]];
+function stages(run) {
+  const now = Math.max(0, STAGES.findIndex(s => s[1].includes(run.step)));
+  return el('ol', { cls: 'stages' }, STAGES.map(([name], i) => el('li', { cls: i < now ? 'done' : i === now ? 'now' : '', 'aria-current': i === now && 'step' }, name)));
+}
+function resultText(found) {
+  return [el('span', { cls: (RESULT[found.result] || [''])[0] }, (RESULT[found.result] || ['', 'Finished'])[1]), [found.cause, found.note].filter(Boolean).map(t => el('span', {}, t)),
+    found.logs && found.logs.length > 0 && [el('span', { cls: 'soft' }, 'Log lines to add:'), el('pre', { tabindex: '0', 'aria-label': 'Log lines to add' }, found.logs.join('\n'))]];
+}
+// `rows` are the crashes of the list that shows it. The page of one crash gives `more` instead.
+function runCard(run, app, { rows, more, stop }) {
+  const name = runName(run), going = live(run), stopping = waiting[app] === 'stop' || run.text === 'Stopping', sure = going && asking === run.branch;
   // The heading says the first words already.
   const line = run.text !== name ? run.text.startsWith(name + '. ') ? run.text.slice(name.length + 2) : run.text : run.state === 'question' ? 'Open yok to answer it.' : '';
-  const away = (run.results || []).filter(r => !l.rows.some(x => x.id === r.issue)).length;
+  const away = rows ? (run.results || []).filter(r => !rows.some(x => x.id === r.issue)).length : 0;
   const ask = (on, focus) => { asking = on; draw(); $(focus).focus(); };
   return el('section', { cls: 'card run', id: 'run', tabindex: '-1', 'aria-label': 'Solve run' }, el('header', {}, el('h2', { cls: runColor(run) }, name),
     /^https?:\/\//.test(run.url) && el('a', { cls: 'button', id: 'run-open', href: run.url, target: '_blank', rel: 'noopener' }, 'Open in yok'),
     going && !stopping && !sure && el('button', { id: 'run-stop', onclick: () => ask(run.branch, 'run-keep') }, 'Stop')),
   line && el('p', {}, line),
+  !rows && going && run.state !== 'ready' && [stages(run), el('p', { cls: 'soft' }, 'You can leave this page. The result appears here and in Tracking.')],
   run.state === 'ready' && [el('p', {}, 'Build the app from this folder and test it by hand. Approve it in yok, or send the issues there.'), el('p', {}, el('strong', {}, 'Do not push this branch.')), el('dl', {}, el('dt', {}, 'Folder'), el('dd', { cls: 'mono' }, run.folder), el('dt', {}, 'Branch'), el('dd', { cls: 'mono' }, run.branch))],
   run.state === 'approved' && name === 'Fixed' && [el('p', {}, 'Make your build from this branch and test it. The report and the QA video are in yok.'), el('dl', {}, el('dt', {}, 'Branch'), el('dd', { cls: 'mono' }, run.branch), el('dt', {}, 'Folder'), el('dd', { cls: 'mono' }, run.folder))],
   away > 0 && el('p', { cls: 'soft' }, plural(away, 'crash') + ' from this run ' + (away === 1 ? 'is' : 'are') + ' not in this list.'),
-  sure && !stopping && el('div', { cls: 'actions', role: 'group', 'aria-label': 'Stop this run?' }, el('strong', {}, 'Stop this run?'), el('button', { id: 'run-yes', onclick: () => send('stop', {}) }, 'Yes, stop'), el('button', { id: 'run-keep', onclick: () => ask('', 'run-stop') }, 'No')),
+  more,
+  sure && !stopping && el('div', { cls: 'actions', role: 'group', 'aria-label': 'Stop this run?' }, el('strong', {}, 'Stop this run?'), el('button', { id: 'run-yes', onclick: stop }, 'Yes, stop'), el('button', { id: 'run-keep', onclick: () => ask('', 'run-stop') }, 'No')),
   problem && problem.what === 'stop' && el('p', { cls: 'bad', role: 'alert' }, problem.text));
 }
 function solveList(l) {
@@ -439,15 +573,14 @@ function solveList(l) {
     el('button', { id: 'solve', cls: 'primary', 'aria-describedby': 'solve-note', onclick: () => { const issues = picked(); if (issues.length) send('start', { issues }); } })));
 }
 function solveRow(x, run) {
-  const place = short(x.place || 'Unknown place'), error = x.subtitle || x.title || '', n = v => (v || 0).toLocaleString(), found = run && (run.results || []).find(r => r.issue === x.id), result = found && RESULT[found.result];
+  const place = short(x.place || 'Unknown place'), error = x.subtitle || x.title || '', n = v => (v || 0).toLocaleString(), found = run && (run.results || []).find(r => r.issue === x.id);
   const unit = (v, word) => [n(v), el('span', { cls: 'unit' }, plural(v || 0, word).replace(/^\S+/, ''))];
   return el('tr', {}, el('td', { cls: 'c-tick' }, el('label', {}, el('input', { type: 'checkbox', id: 'tick-' + x.id, 'data-id': x.id, 'data-blocked': !!x.blocked, 'aria-label': [place, error].filter(Boolean).join(', '), onchange: tick }))),
     el('td', { cls: 'c-crash' }, el('a', { cls: 'row', id: 'o-' + x.id, href: '#app/' + data.solving + '/crash/' + x.id }, place), x.new && el('span', { cls: 'new' }, 'New'), el('p', { title: error }, error),
       x.blocked && el('p', { cls: 'why' }, x.blocked),
       x.origin === 'debug' && el('p', { cls: 'soft' }, 'From a debug build'),
       whyRow(x),
-      result ? el('div', { cls: 'result' }, el('span', { cls: result[0] }, result[1]), [found.cause, found.note].filter(Boolean).map(t => el('span', {}, t)),
-        found.logs && found.logs.length > 0 && [el('span', { cls: 'soft' }, 'Log lines to add:'), el('pre', { tabindex: '0', 'aria-label': 'Log lines to add' }, found.logs.join('\n'))])
+      found && RESULT[found.result] ? el('div', { cls: 'result' }, resultText(found))
         : live(run) && (run.issues || []).includes(x.id) && el('p', { cls: 'why' }, 'In this run')),
     el('td', { cls: 'c-from' }, x.label || KIND[x.kind] || ''), el('td', { cls: 'c-level' }, LEVELS.some(v => v[0] === x.priority) && pill(x.priority)), el('td', { cls: 'c-n' }, unit(x.crashes, 'crash')), el('td', { cls: 'c-n c-users' }, unit(x.users, 'user')));
 }
@@ -492,8 +625,8 @@ async function fetchRecords(x, s) {
   records = { key, list: null };
   try {
     const list = (await api('/api/crash', { app: s.id, issue: x.id })).events;
-    if (records.key === key) { records = { key, list }; draw(); }
-  } catch (e) { if (records.key === key) { records = { key, list: [], error: e.message }; draw(); } }
+    if (records.key === key) { records = { key, list }; if (view === 'report') draw(); }
+  } catch (e) { if (records.key === key) { records = { key, list: [], error: e.message }; if (view === 'report') draw(); } }
 }
 // Why a crash happened, on its own page and in the list for Solve. `none` tells that the app has no code to explain from.
 function whyText(x, none, explain) {
@@ -508,30 +641,47 @@ function crashPage(x, s) {
   setTimeout(() => fetchRecords(x, s));
   const all = ordered(s.report), n = all.findIndex(i => i.id === x.id), go = (id, label, to) => el('button', { id, disabled: !to, onclick: () => to && open(to.id) }, label);
   const link = /^https:\/\/console\.firebase\.google\.com\//.test(x.uri);
-  const reason = whyText(x, s.code && s.code.none && codeLine(s.code), again => act('', '/api/explain', { app: s.id, issue: x.id, again }));
+  const app = data.apps.find(a => a.id === s.id), none = app.folder === '' || !!(s.code && s.code.none) || s.off === NO_CODE;
+  const reason = whyText(x, none && NO_CODE, again => act('', '/api/explain', { app: s.id, issue: x.id, again }));
   const gap = x.code && indent(x.code.lines);
-  const code = x.code && el('div', {}, el('h3', {}, 'App code'), el('p', { cls: 'path' }, x.code.path), x.codeDiffers && el('p', {}, 'This code is a different version from the crash, so the marked line may be wrong.'),
+  const code = x.code && el('div', {}, el('h3', {}, 'Where in the code'), el('p', { cls: 'path' }, x.code.path), x.codeDiffers && el('p', {}, 'This code is a different version from the crash, so the marked line may be wrong.'),
     el('pre', { id: 'code', tabindex: '0', 'aria-label': 'Code around the crash' }, el('code', {}, x.code.lines.map((l, i) => { const line = x.code.start + i; return el('span', { cls: line === x.code.crashLine ? 'line hit' : 'line' }, el('i', {}, String(line)), l.slice(gap) || ' '); }))));
+  const run = s.solve && (s.solve.issues || []).includes(x.id) ? s.solve : null, fixed = (s.fixes || []).find(f => f.issue === x.id), wait = waiting[s.id] === 'start';
+  const failed = problem && problem.what === 'start' && problem.on === x.id && problem.text, why = failed || x.blocked || !none && s.off || '';
+  const number = (n, text) => el('div', {}, el('b', {}, n), el('span', {}, text));
+  const start = async () => { if (await sendFrom(s.id, x.id, 'start', { issues: [x.id], source: 'page', choice: s.choice, period: s.period || '7d' }) && $('run')) { scrollTo(0, 0); $('run').focus({ preventScroll: true }); } };
+  const follow = fixed && !live(run) && el('div', { cls: 'tracked' }, el('p', {}, el('span', { cls: 'st ' + fixState(fixed)[0] }, fixState(fixed)[1]), fixed.state === 'not_found' && !run && el('span', { cls: 'soft' }, fixed.branch)),
+    el('button', { id: 'see-tracking', onclick: () => { shown = x.id; location.hash = 'tracking'; } }, 'See in Tracking'));
+  const found = run && (run.results || []).find(r => r.issue === x.id), error = x.subtitle || x.title || '';
+  const chart = x.days && s.report.daily && card('Crashes, ' + span(s.report), '', bars(dates(s.report), x.days)), side = el('div', { cls: 'stack' }, chart, who(s));
   return el('article', { id: 'crash' },
     el('nav', { 'aria-label': 'Crashes' }, el('button', { id: 'back', onclick: () => open('') }, 'All crashes'), el('span', { cls: 'soft', 'aria-hidden': 'true' }, '\u203a'), el('span', { cls: 'here' }, short(x.place)),
-      el('span', { cls: 'soft count' }, n >= 0 ? (n + 1) + ' of ' + all.length : ''), go('prev', 'Previous', all[n - 1]), go('next', 'Next', n >= 0 && all[n + 1])),
-    el('header', {}, el('div', {}, el('h2', {}, short(x.place)), el('p', { cls: 'error' }, x.subtitle || x.title), el('div', { cls: 'tags' }, pill(x.priority), el('span', {}, x.label), el('span', { cls: 'soft' }, (versions(x).includes(' to ') ? 'Versions ' : 'Version ') + versions(x)), x.isNew && el('span', { cls: 'new' }, 'New today'))),
-      link && el('a', { cls: 'button', href: x.uri, target: '_blank', rel: 'noopener' }, 'Open in Firebase')),
-    el('section', { cls: 'card reason' + (code ? ' both' : '') }, el('div', {}, reason), code),
-    el('div', { cls: 'pairs' }, card('Crashes, ' + span(s.report), '', el('div', { cls: 'stats' }, stat('Crashes', x.crashes.toLocaleString()), stat('Affected users', x.users.toLocaleString())), x.days && s.report.daily && bars(dates(s.report), x.days)), breakdown(x, s)),
-    record(x, s));
+      el('span', { cls: 'soft place' }, n >= 0 ? (n + 1) + ' of ' + all.length : ''), go('prev', 'Previous', all[n - 1]), go('next', 'Next', n >= 0 && all[n + 1])),
+    el('header', {}, el('div', {}, el('h2', {}, short(x.place)), el('p', { cls: 'error' }, error + (x.library && !error.includes(x.library) ? ' in ' + x.library : ''))),
+      el('div', { cls: 'do' }, el('div', {}, link && el('a', { cls: 'button', href: x.uri, target: '_blank', rel: 'noopener' }, 'Open in Firebase'),
+        !live(run) && el('button', { id: 'solve-this', cls: 'primary solve-this', disabled: wait || !!x.blocked || none || !!s.off, 'aria-describedby': why && 'solve-why', onclick: start }, wait ? 'Starting...' : 'Solve this crash')),
+      !live(run) && why && el('p', { id: 'solve-why', cls: 'solve-this ' + (failed ? 'bad' : 'soft'), role: failed && 'alert' }, why))),
+    el('div', { cls: 'nums' }, pill(x.priority), number(x.crashes.toLocaleString(), x.crashes === 1 ? 'crash' : 'crashes'), number(x.users.toLocaleString(), x.users === 1 ? 'user' : 'users'),
+      versions(x) && number(versions(x), versions(x).includes(' to ') ? 'versions' : 'version'), el('span', {}, x.label), x.isNew && el('span', { cls: 'new' }, 'New today')),
+    run ? runCard(run, s.id, { more: [found && el('div', { cls: 'result' }, resultText(found)), follow], stop: () => sendFrom(s.id, x.id, 'stop', {}) }) : follow && el('section', { cls: 'card', 'aria-label': 'Solved before' }, follow),
+    none && el('section', { cls: 'card add-code' }, el('div', {}, el('strong', {}, 'Add this app\'s code folder to explain and solve its crashes.'), el('p', { cls: 'soft' }, 'CrashWatch only has its numbers from Firebase.')),
+      el('button', { id: 'add-code', cls: 'primary', onclick: () => { clearTimeout(timer); view = 'setup'; drawn = ''; drawBar(); appForm(app); scrollTo(0, 0); $('folder').focus(); } }, 'Add code folder')),
+    none && !x.reason ? el('div', { cls: 'lay' }, record(x, s), side) : [el('div', { cls: 'lay' }, el('section', { cls: 'card reason' }, el('div', {}, reason), code), side), record(x, s)]);
 }
 const tabs = (label, list, now, pickTab) => el('div', { cls: 'tabs', role: 'tablist', 'aria-label': label }, list.map(([id, ...text]) => el('button', { id: 't-' + id, role: 'tab', 'aria-selected': String(id === now), onclick: () => pickTab(id) }, text)));
-function breakdown(x, s) {
-  const list = records.list;
-  if (!list || !list.length) return card('Devices', '', el('p', { cls: 'soft' }, list ? 'No device details yet. Press Refresh to load them.' : 'Loading...'));
-  const share = f => { const n = {}; for (const e of list) { const k = f(e) || 'Unknown'; n[k] = (n[k] || 0) + 1; } return Object.entries(n).sort((a, b) => b[1] - a[1]).map(([k, c]) => [k, Math.round(c / list.length * 100)]); };
-  const os = s_platform(s), groups = { devices: ['Devices', share(e => e.device)], systems: ['Operating systems', share(e => e.system && os + ' ' + e.system)],
-    states: ['App state', share(e => ({ FOREGROUND: 'Open on screen', BACKGROUND: 'In the background' })[e.facts.state])] };
-  return el('section', { cls: 'card breakdown', 'aria-label': 'Devices and systems' },
-    tabs('Breakdown', Object.entries(groups).map(([id, [label, g]]) => [id, el('span', {}, label), el('b', {}, g[0][1] + '%'), el('small', {}, g[0][0])]), at.group, group => show({ group })),
-    el('div', { cls: 'shares' }, groups[at.group][1].map(([name, p]) => el('div', {}, el('b', {}, p + '%'), ' ' + name, el('div', { cls: 'track' }, el('i', { css: { width: p + '%' } })))),
-      list.length < x.crashes && el('p', { cls: 'soft' }, 'Based on the latest ' + list.length + ' crashes.')));
+// Which phones, systems and app states the latest crashes came from. What Firebase does not know at all is left out.
+function who(s) {
+  const list = records.list, os = s_platform(s);
+  if (!list) return card('Who is affected', 'who', el('p', { cls: 'soft' }, 'Loading...'));
+  const share = (title, f) => {
+    const n = {};
+    for (const e of list) { const k = f(e) || 'Unknown'; n[k] = (n[k] || 0) + 1; }
+    const all = Object.entries(n).sort((a, b) => b[1] - a[1]), rest = all.slice(3).reduce((sum, a) => sum + a[1], 0);
+    if (all.every(a => a[0] === 'Unknown')) return false;
+    return el('div', {}, el('h3', {}, title), el('dl', {}, [...all.slice(0, 3), ...rest ? [['Other', rest]] : []].map(([k, c]) => [el('dt', {}, k), el('dd', {}, Math.round(c / list.length * 100) + '%')])));
+  };
+  const groups = [share('Devices', e => e.device), share('Operating systems', e => e.system && os + ' ' + e.system), share('App state', e => ({ FOREGROUND: 'Open on screen', BACKGROUND: 'In the background' })[e.facts.state])].filter(Boolean);
+  return groups.length > 0 && card('Who is affected', 'who', groups, el('p', { cls: 'soft' }, list.length === 1 ? 'Based on the latest crash.' : 'Based on the latest ' + list.length + ' crashes.'));
 }
 const word = t => t && !/UNKNOWN|UNSPECIFIED/.test(t) && t[0] + t.slice(1).toLowerCase().replace(/_/g, ' ');
 const size = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.round(b / 1e6) + ' MB';
@@ -541,15 +691,31 @@ const exact = t => t ? new Date(t).toLocaleTimeString([], { hour: 'numeric', min
 function record(x, s) {
   const list = records.list;
   if (!list || !list.length) return card('Crash record', '', el('p', { cls: 'soft' }, records.error || (list ? 'No crash record yet. Press Refresh to load it.' : 'Loading...')));
-  const n = Math.min(at.event, list.length - 1), e = list[n], os = s_platform(s), keys = Object.entries(e.keys), move = to => show({ event: to, all: false, open: [], find: '' });
-  const body = { trace: () => el('pre', { id: 'trace', cls: 'trace', tabindex: '0', 'aria-label': 'Stack trace' }, e.trace || 'No stack trace was recorded.'), logs: () => logs(e), data: () => facts(e, os),
-    keys: () => keys.length ? el('table', { cls: 'log' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col', cls: 'c-key' }, 'Key'), el('th', { scope: 'col' }, 'Value'))), el('tbody', {}, keys.map(([k, v]) => el('tr', {}, el('td', { cls: 'mono' }, k), el('td', {}, v)))))
-      : el('p', { cls: 'soft' }, 'Firebase has no custom keys for this crash. They appear here when the app sets a Crashlytics custom key before the crash.') };
+  const n = Math.min(at.event, list.length - 1), e = list[n], os = s_platform(s), keys = Object.entries(e.keys), move = to => show({ event: to, all: false, open: [], unfolded: [], find: '' }), noted = e.logs.length + e.steps.length;
+  const some = [['trace', 'Stack trace'], noted > 0 && ['logs', 'Logs & Breadcrumbs', el('small', {}, String(noted))], keys.length > 0 && ['keys', 'Keys', el('small', {}, String(keys.length))], ['data', 'Data']].filter(Boolean), tab = some.some(t => t[0] === at.tab) ? at.tab : 'trace';
+  const body = { trace: () => el('pre', { id: 'trace', cls: 'trace', tabindex: '0', 'aria-label': 'Stack trace' }, e.trace ? traceLines(e) : 'No stack trace was recorded.'), logs: () => logs(e), data: () => facts(e, os),
+    keys: () => el('table', { cls: 'log' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col', cls: 'c-key' }, 'Key'), el('th', { scope: 'col' }, 'Value'))), el('tbody', {}, keys.map(([k, v]) => el('tr', {}, el('td', { cls: 'mono' }, k), el('td', {}, v))))) };
   return el('section', { cls: 'card record', 'aria-label': 'Crash record' },
     el('div', { cls: 'summary' }, el('h2', {}, 'Crash record'), [e.version, e.system && os + ' ' + e.system, e.device, when(e.time)].filter(Boolean).map(t => el('span', {}, t)),
       list.length > 1 && el('div', { cls: 'step-through' }, el('span', { cls: 'soft' }, 'Crash ' + (n + 1) + ' of ' + list.length), el('button', { id: 'e-newer', disabled: !n, onclick: () => move(n - 1) }, 'Newer'), el('button', { id: 'e-older', disabled: n === list.length - 1, onclick: () => move(n + 1) }, 'Older'))),
-    tabs('Crash record', [['trace', 'Stack trace'], ['logs', 'Logs & Breadcrumbs', el('small', {}, String(e.logs.length + e.steps.length))], ['keys', 'Keys', el('small', {}, String(keys.length))], ['data', 'Data']], at.tab, tab => show({ tab })),
-    el('div', { cls: 'panel', role: 'tabpanel', 'aria-labelledby': 't-' + at.tab }, body[at.tab]()));
+    tabs('Crash record', some, tab, tab => show({ tab })),
+    el('div', { cls: 'panel', role: 'tabpanel', 'aria-labelledby': 't-' + tab }, body[tab]()));
+}
+// Lines of the app's own code stand out, and a long row of other ones is folded. Reports of an older CrashWatch do not tell which is which.
+const FOLD = 8, KEEP = 5;
+function traceLines(e) {
+  const lines = e.trace.split('\n'), own = new Set(e.own || []), out = [], plain = i => i < lines.length && !own.has(i) && /^(\s+(at |\.\.\. )|\d+ )/.test(lines[i]);
+  const line = i => el('span', { cls: 'line' + (own.has(i) ? ' own' : plain(i) ? ' other' : '') }, lines[i] || ' ');
+  for (let i = 0; i < lines.length;) {
+    let end = i;
+    while (plain(end)) end++;
+    if (end === i) { out.push(line(i++)); continue; }
+    const from = i, cut = e.own && end - i > FOLD && !at.unfolded.includes(i) ? i + KEEP : end;
+    while (i < cut) out.push(line(i++));
+    if (cut < end) out.push(el('button', { id: 'more-' + from, cls: 'more', onclick: () => { show({ unfolded: [...at.unfolded, from] }); $('trace').focus({ preventScroll: true }); } }, '... ' + plural(end - cut, 'more line')));
+    i = end;
+  }
+  return el('code', {}, out);
 }
 function logs(e) {
   const every = [...e.steps.map(b => ({ kind: 'events', time: b.time, text: b.name, params: Object.entries(b.params || {}) })), ...e.logs.map(g => ({ kind: 'logs', time: g.time, text: g.text, params: [] }))]
@@ -581,17 +747,18 @@ addEventListener('hashchange', e => {
   const before = route(new URL(e.oldURL).hash), now = route(), was = before.crash;
   asking = ''; problem = null;
   if (before.solve) left = { app: before.solve, top: scrollY, focus: document.activeElement.id };
-  if (view !== 'report' || before.app !== now.app || before.solve !== now.solve) {
+  if (view !== 'report' || before.app !== now.app || before.solve !== now.solve || before.tracking !== now.tracking) {
     view = 'report'; drawn = ''; at = { ...FRESH };
     order = null;
     if (before.app !== now.app) { filter = 'all'; query = ''; showAll = false; }
     load().then(() => {
-      if (route().app !== now.app || route().solve !== now.solve) return; // the user went on meanwhile
+      if (route().app !== now.app || route().solve !== now.solve || route().tracking !== now.tracking) return; // the user went on meanwhile
       const again = now.solve && before.crash && left && left.app === now.solve; // back from a crash to the list
       scrollTo(0, again ? left.top : 0);
-      const target = now.solve ? $(again && left.focus) || $('home') : !now.app && $(before.solve ? 'solve-' + before.solve : 'app-' + before.app);
+      const target = now.solve ? $(again && left.focus) || $('home') : now.tracking ? $('track-' + shown) || $('tracking-link') : !now.app && $(before.solve ? 'solve-' + before.solve : 'app-' + before.app);
       if (target) target.focus({ preventScroll: true });
       if (target && before.solve) target.scrollIntoView({ block: 'nearest' });
+      if (target && now.tracking && shown) target.scrollIntoView({ block: 'center' });
     });
     return;
   }
@@ -609,7 +776,7 @@ const s_platform = s => data.apps.find(a => a.id === s.id).platform === 'ios' ? 
 // ---------- setup ----------
 async function showSetup() {
   view = 'setup'; drawn = ''; drawBar();
-  if (route().solve) clearTimeout(timer);
+  if (route().solve || route().tracking) clearTimeout(timer);
   main.replaceChildren(el('div', { cls: 'setup' }, el('h2', {}, 'Setup'), el('p', {}, 'Checking this Mac...')));
   let st;
   try { st = await api('/api/setup/status', {}); } catch (e) { return say(e.message); }
@@ -727,5 +894,5 @@ function appForm(app) {
     !app && el('p', { cls: 'soft no-code' }, 'No iOS project on this Mac? ', el('button', { id: 'no-code', type: 'button', onclick: () => { folder.value = ''; rest.replaceChildren(fields({ platform: 'ios', name: '', identity: '', projectId: '', appId: '', ownCode: [] })); } }, 'Add an iOS app without its code')), rest));
   if (app) rest.replaceChildren(fields(app));
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); else if (route().solve) clearTimeout(timer); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); else if (route().solve || route().tracking) clearTimeout(timer); });
 load();

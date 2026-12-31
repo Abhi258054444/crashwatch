@@ -52,6 +52,47 @@ class MirrorTest(unittest.TestCase):
         self.assertEqual(mirror.main_branch(self.proj), "master"); self.assertEqual(mirror.main_branch("/gone"), "master")
         git(self.proj, "branch", "-m", "master", "main"); git(self.proj, "remote", "remove", "origin"); self.assertEqual(mirror.main_branch(self.proj), "main")
         git(self.proj, "update-ref", "refs/remotes/origin/develop", "HEAD"); git(self.proj, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/develop"); self.assertEqual(mirror.main_branch(self.proj), "develop")
+    def commit(self, folder, name, text, message="m", when=None):
+        write(folder + "/" + name, text); git(folder, "add", "."); env = dict(os.environ, **({"GIT_COMMITTER_DATE": when, "GIT_AUTHOR_DATE": when} if when else {}))
+        subprocess.run(["git", "-C", folder, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", message], check=True, env=env); return git(folder, "rev-parse", "HEAD").strip()
+    def bump(self, n, **k):
+        with open(self.remote + "/app/build.gradle") as f: text = f.read()
+        import re; return self.commit(self.remote, "app/build.gradle", re.sub(r"appVersion = \d+", "appVersion = %d" % n, text, count=1), "v%d" % n, **k)
+    def fixed(self):
+        """A fix on its own branch, made in a worktree of the project as yok does it."""
+        git(self.proj, "worktree", "add", "-q", "-b", "crash-fix-a", self.t + "/tree", "origin/master"); tree = self.t + "/tree"
+        commit = self.commit(tree, "fix.txt", "fix\n", "fix"); git(tree, "push", "-q", "origin", "crash-fix-a"); return commit
+    def history(self, commit, since="2020-01-01T00:00:00+00:00", **k): return mirror.history(dict(self.app, **k), commit, since)
+    def names(self, h): return [v["name"] + "/" + v["code"] for v in h["versions"]]
+    def test_history_not_merged(self):
+        fix = self.fixed(); before = tree(self.proj); h = self.history(fix); self.assertEqual((h["merged"], h["versions"]), (False, [])); self.commit(self.remote, "o.txt", "o"); self.assertFalse(self.history(fix)["merged"])
+        self.assertEqual(tree(self.proj), before, "the project is only read")
+    def test_history_merge_commit_then_releases(self):
+        fix = self.fixed(); self.bump(171); git(self.remote, "merge", "-q", "--no-ff", "-m", "merge", "crash-fix-a"); self.assertEqual(self.names(self.history(fix)), ["171.0/171"])
+        self.commit(self.remote, "o.txt", "o"); self.bump(172); self.bump(173); h = self.history(fix); self.assertEqual((h["merged"], self.names(h)), (True, ["171.0/171", "172.0/172", "173.0/173"])); self.assertTrue(h["date"].startswith("20"))
+    def test_history_fast_forward(self):
+        fix = self.fixed(); git(self.remote, "merge", "-q", "--ff-only", "crash-fix-a"); self.assertEqual(self.names(self.history(fix)), ["170.0/170"]); self.bump(171); self.assertEqual(self.names(self.history(fix)), ["170.0/170", "171.0/171"])
+    def test_history_same_change_in_another_commit(self):
+        """Cherry-picked, rebased, or squashed with changes in other files."""
+        fix = self.fixed(); self.bump(171); git(self.remote, "cherry-pick", "crash-fix-a"); self.assertEqual(self.names(self.history(fix)), ["171.0/171"])
+        git(self.remote, "reset", "-q", "--hard", "HEAD~1"); write(self.remote + "/fix.txt", "fix\n"); self.commit(self.remote, "more.txt", "more", "squash"); self.assertTrue(self.history(fix)["merged"])
+        git(self.remote, "reset", "-q", "--hard", "HEAD~1"); self.commit(self.remote, "fix.txt", "another fix\n"); self.assertFalse(self.history(fix)["merged"])
+    def test_history_of_an_old_branch(self):
+        """No commit since the run started is no error, and older ones are not needed."""
+        self.commit(self.remote, "old.txt", "o", when="2021-01-01T00:00:00Z"); fix = self.fixed(); self.assertFalse(self.history("0" * 40, "2099-01-01T00:00:00+00:00")["merged"])
+        git(self.remote, "merge", "-q", "--no-ff", "-m", "merge", "crash-fix-a"); self.assertTrue(self.history(fix, "2022-01-01T00:00:00+00:00")["merged"])
+    def test_history_in_a_subfolder(self):
+        git(self.remote, "mv", "app", "x"); os.makedirs(self.remote + "/android"); git(self.remote, "mv", "x", "android/app"); git(self.remote, "commit", "-qm", "move"); git(self.proj, "fetch", "-q"); fix = self.fixed()
+        git(self.proj, "checkout", "-qf", "--detach", "origin/master"); git(self.remote, "merge", "-q", "--no-ff", "-m", "merge", "crash-fix-a"); self.assertEqual(self.names(self.history(fix, folder=self.proj + "/android")), ["170.0/170"])
+    def test_history_takes_only_a_commit(self):
+        """An agent wrote it, so it must not become an option of git."""
+        before = tree(self.proj)
+        for bad in ("--output=" + self.proj + "/a.txt", "HEAD", "", "abc", "a" * 40 + "\n", None):
+            with self.assertRaises(mirror.MirrorError): self.history(bad)
+        self.assertEqual(tree(self.proj), before)
+    def test_history_that_cannot_be_read(self):
+        for change in ({"branch": "gone"}, {"folder": self.t + "/nowhere"}, {"branch": "--upload-pack=x"}):
+            with self.assertRaises(mirror.MirrorError): self.history("a" * 40, **change)
     def test_missing_branch(self):
         with self.assertRaisesRegex(mirror.MirrorError, "nope"): mirror.update(dict(self.app, branch="nope"))
     def test_option_like_branch_rejected(self):

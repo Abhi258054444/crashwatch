@@ -100,13 +100,15 @@ class Client:
             raise FirebaseError("other", "(unreadable reply)") from None
 
     @staticmethod
-    def _filters(start, end, version):
+    def _filters(start, end, version, issue=None):
+        """`version` is one version or a list of them. Of a list, every user counts once."""
         q = [("filter.interval.startTime", stamp(start)), ("filter.interval.endTime", stamp(end)),
              ("filter.issue.errorTypes", "FATAL")]
-        return q + ([("filter.version.displayNames", version)] if version else [])
+        names = [version] if isinstance(version, str) else version or []
+        return q + [("filter.version.displayNames", name) for name in names if name] + ([("filter.issue.id", issue)] if issue else [])
 
-    def summary(self, start, end, version=None):
-        groups = self._get("reports/appSummary", self._filters(start, end, version)).get("groups") or [{}]
+    def summary(self, start, end, version=None, issue=None):
+        groups = self._get("reports/appSummary", self._filters(start, end, version, issue)).get("groups") or [{}]
         m = (groups[0].get("metrics") or [{}])[0]
         return {"crashes": _int(m.get("eventsCount")), "users": _int(m.get("impactedUsersCount")),
                 "totalUsers": _int(m.get("totalUsersCount")), "crashFreeUsers": m.get("crashFreeUsersPercentage"),
@@ -128,9 +130,10 @@ class Client:
             return total["users"]
         return users + rest
 
-    def releases(self):
+    def releases(self, days=7):
         end = datetime.datetime.now(datetime.timezone.utc)
-        reply = self._get("reports/releaseVersions", self._filters(end - datetime.timedelta(days=7), end, None))
+        more = [("pageSize", "100")] if days != 7 else []
+        reply = self._get("reports/releaseVersions", self._filters(end - datetime.timedelta(days=days), end, None) + more)
         return [g["version"]["displayName"] for g in reply.get("groups", []) if g.get("version", {}).get("displayName")]
 
     def busiest(self):
@@ -145,6 +148,12 @@ class Client:
         reply = self._get("reports/topVersions", self._filters(start, end, None) + [("pageSize", "100")])
         return [g["version"]["displayName"] for g in reply.get("groups", [])
                 if g.get("version", {}).get("displayName") and _int((g.get("metrics") or [{}])[0].get("eventsCount"))]
+
+    def versions(self, start, end, issue):
+        """The versions in which this crash happened, with the number of crashes."""
+        reply = self._get("reports/topVersions", self._filters(start, end, None, issue) + [("pageSize", "100")])
+        found = {g.get("version", {}).get("displayName"): _int((g.get("metrics") or [{}])[0].get("eventsCount")) for g in reply.get("groups", [])}
+        return {name: crashes for name, crashes in found.items() if name and crashes}
 
     def issues(self, start, end, version=None):
         reply = self._get("reports/topIssues", self._filters(start, end, version) + [("pageSize", "100")])

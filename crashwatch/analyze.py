@@ -104,17 +104,45 @@ def remember(app_id, issue_id, version, reason, again=False):
     return entry
 
 
-def trace(event, limit=60):
-    out = []
-    for i, ex in enumerate((event or {}).get("exceptions") or []):
-        out.append("%s%s: %s" % ("Caused by: " if i else "", ex.get("type", "Error"), ex.get("exceptionMessage", "")))
-        frames = ex.get("frames") or []
+def crashed_thread(event):
+    """The thread that crashed. Most iOS crashes have no exception, only threads."""
+    threads = [t for t in (event or {}).get("threads") or [] if t]
+    return next((t for mark in ("crashed", "blamed") for t in threads if t.get(mark)), threads[0] if threads else {})
+
+
+def _own(frame):
+    """Firebase calls also Apple's libraries the developer's in a simulator build, but only the app's own lines have a source file."""
+    return frame.get("owner") == "DEVELOPER" and not (frame.get("file") or "<").startswith("<")
+
+
+def _thread_lines(thread, limit):
+    out = [(str(thread[k]), False) for k in ("title", "subtitle") if thread.get(k)]
+    frames = [f for f in thread.get("frames") or [] if f]
+    for i, f in enumerate(frames[:limit]):
+        file = f.get("file") or ""
+        place = " (%s%s)" % (file, ":%s" % f["line"] if f.get("line") else "") if file and not file.startswith("<") else ""
+        out.append(("%-3d %-24s %s%s" % (i, f.get("library") or "(unknown)", f.get("symbol") or "(no name)", place), _own(f)))
+    if len(frames) > limit:
+        out.append(("    ... %d more" % (len(frames) - limit), False))
+    return out
+
+
+def trace_lines(event, limit=60):
+    """The stack trace, and for each line whether it is the app's own code."""
+    exceptions, out = [ex for ex in (event or {}).get("exceptions") or [] if ex], []
+    for i, ex in enumerate(exceptions):
+        out.append(("%s%s: %s" % ("Caused by: " if i else "", ex.get("type", "Error"), ex.get("exceptionMessage", "")), False))
+        frames = [f for f in ex.get("frames") or [] if f]
         for f in frames[:limit]:
             place = f.get("file") or f.get("library") or "Unknown Source"
-            out.append("    at %s(%s%s)" % (f.get("symbol", "?"), place, ":" + f["line"] if f.get("line") else ""))
+            out.append(("    at %s(%s%s)" % (f.get("symbol") or "(no name)", place, ":%s" % f["line"] if f.get("line") else ""), _own(f)))
         if len(frames) > limit:
-            out.append("    ... %d more" % (len(frames) - limit))
-    return "\n".join(out)
+            out.append(("    ... %d more" % (len(frames) - limit), False))
+    return out if any(ex.get("frames") for ex in exceptions) else out + _thread_lines(crashed_thread(event), limit)
+
+
+def trace(event, limit=60):
+    return "\n".join(text for text, _ in trace_lines(event, limit))
 
 
 def steps(event, count=20, clean=str):

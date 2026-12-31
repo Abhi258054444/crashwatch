@@ -21,7 +21,7 @@ from .solve import STEPS
 
 VIEW = ("/", "/app.js", "/style.css", "/api/overview", "/api/state")
 TRIES = 30
-HIDE = b'\n#nav,#refresh,#show-all,#fix-setup,#message-reset,[id^="x-"],.c-action{display:none!important}' \
+HIDE = b'\n#nav,#tracking-link,#refresh,#show-all,#fix-setup,#message-reset,[id^="x-"],.c-action,.solve-this,#run,.tracked,.add-code{display:none!important}' \
        b"#version,#period,.which-version select,.message select{pointer-events:none;opacity:.75}\n"
 # What a viewer may read about a run. Any other text can hold yok's own words, paths, a branch name or the account's limit.
 PLAIN = {*STEPS.values(), "Working", "Starting", "Stopping", "Ready to test", "Needs an answer", "Fixed", "No code changed", "Stopped"}
@@ -48,6 +48,10 @@ def _field(name, value):
         return {}
     if name in ("keys", "customKeys"):
         return [] if isinstance(value, list) else {}
+    if name in ("still", "fixes"):  # solved crashes are only for this Mac
+        return 0
+    if name == "off":  # can have a path of this Mac
+        return ""
     if name == "solve" and isinstance(value, dict):
         return _run(value)
     return clean(value)

@@ -8,7 +8,28 @@ ISSUE = {"id": "i1", "title": "t", "subtitle": "s", "signals": []}
 APP = {"id": "a", "name": "Logo", "platform": "android", "ownCode": ["com.ui"]}
 GOOD = {"what": "w", "why": "y", "certainty": "confirmed", "file": "src/A.java"}
 
+THREADS = {"threads": [{"title": "Other", "frames": [{"symbol": "wait", "library": "libsystem_kernel.dylib"}]},
+    {"crashed": True, "title": "Crashed: com.apple.main-thread", "subtitle": "EXC_BREAKPOINT 0x1", "frames": [{"symbol": "objc_class::realizeIfNeeded()", "library": "libobjc.A.dylib", "owner": "PLATFORM"},
+        {"symbol": "EditVC.tap()", "file": "EditVC.swift", "line": "88", "library": "DemoApp", "owner": "DEVELOPER"}, {"symbol": "main", "file": "<compiler-generated>", "line": "4384473064", "library": "DemoApp", "owner": "DEVELOPER"}]}]}
 class AnalyzeTest(unittest.TestCase):
+    def test_trace_of_a_crash_without_an_exception(self):
+        """Most iOS crashes have only threads."""
+        self.assertEqual(analyze.trace_lines(THREADS), [("Crashed: com.apple.main-thread", False), ("EXC_BREAKPOINT 0x1", False), ("0   libobjc.A.dylib          objc_class::realizeIfNeeded()", False),
+            ("1   DemoApp                  EditVC.tap() (EditVC.swift:88)", True), ("2   DemoApp                  main", False)])
+        self.assertEqual(analyze.trace(THREADS).split("\n")[3], "1   DemoApp                  EditVC.tap() (EditVC.swift:88)"); self.assertTrue(analyze.trace(THREADS, limit=1).endswith("\n    ... 2 more"))
+        for odd in (None, {}, {"threads": []}, {"threads": [{}]}, {"threads": [{"title": "Main", "frames": None}]}): self.assertIn(analyze.trace(odd), ("", "Main"))
+        self.assertEqual(analyze.trace({"threads": [{"title": "Only", "frames": []}]}), "Only", "no thread is marked as crashed")
+    def test_strange_threads(self):
+        self.assertEqual(analyze.trace({"threads": [None, {"crashed": True, "title": "T", "frames": [None, {"symbol": "a", "library": "L"}]}]}).split("\n"), ["T", "0   L                        a"])
+        both = dict(THREADS, exceptions=[{"type": "X", "exceptionMessage": "m"}]); text = analyze.trace(both); self.assertTrue(text.startswith("X: m\nCrashed: ")); self.assertIn("EditVC.tap()", text)
+    def test_only_lines_with_a_source_file_are_own_code(self):
+        """In a simulator build Firebase calls also Apple's libraries and unknown lines the developer's."""
+        f = lambda **k: dict({"owner": "DEVELOPER"}, **k); thread = {"threads": [{"crashed": True, "frames": [f(symbol="$ss17_assert", library="libswiftCore.dylib"), f(symbol="A.b()", library="DemoApp", file="A.swift", line="7"), f()]}]}
+        self.assertEqual(analyze.trace_lines(thread), [("0   libswiftCore.dylib       $ss17_assert", False), ("1   DemoApp                  A.b() (A.swift:7)", True), ("2   (unknown)                (no name)", False)])
+        self.assertEqual(analyze.trace_lines({"exceptions": [{"type": "X", "exceptionMessage": "m", "frames": [f(library="CoreFoundation"), f(symbol="k", file="<compiler-generated>", line="9")]}]})[1:], [("    at (no name)(CoreFoundation)", False), ("    at k(<compiler-generated>:9)", False)])
+    def test_trace_marks_the_apps_own_lines(self):
+        e = {"exceptions": [{"type": "X", "exceptionMessage": "m", "frames": [{"symbol": "a.B.c", "file": "B.java", "line": "3", "owner": "DEVELOPER"}, {"symbol": "android.V.d", "file": "V.java", "line": "4", "owner": "SYSTEM"}]}], "threads": THREADS["threads"]}
+        self.assertEqual(analyze.trace_lines(e), [("X: m", False), ("    at a.B.c(B.java:3)", True), ("    at android.V.d(V.java:4)", False)])
     def setUp(self):
         t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup)
         p = mock.patch.dict(os.environ, {"CRASHWATCH_HOME": t.name + "/h"}); p.start(); self.addCleanup(p.stop)

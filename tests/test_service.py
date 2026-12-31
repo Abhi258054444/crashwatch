@@ -170,7 +170,7 @@ class ServiceTest(unittest.TestCase):
     def with_solver(self):
         """The real Solver with a yok that has no runs, and nothing fetched from Firebase."""
         self.yok = mock.Mock(); self.yok.ready.return_value = ""; self.yok.runs.return_value = []; self.yok.start.return_value = {"id": "r-1", "url": "http://u"}
-        self.s = service.Service(self.now, lambda: True, lambda app, choice, period="7d": self.fresh(choice), lambda *a: None, lambda app: {"path": "/x", "version": {}},
+        self.s = service.Service(self.now, lambda: True, lambda app, choice, period="7d": self.fresh(choice), lambda *a: None, lambda app: {"path": "/x", "commit": "c", "version": {}},
                                  short=self.short, solver=lambda clock, submit: solve.Solver(clock, yok=self.yok, fetch=lambda *a: {}, submit=submit))
         self.addCleanup(self.s.stop); self.addCleanup(lambda: self.assertTrue(self.s.wait_idle())); return self.s
     def short(self, app, choice, period):
@@ -197,6 +197,69 @@ class ServiceTest(unittest.TestCase):
         def offline(*a): raise FirebaseError("offline")
         s._events = offline; s.solve_explain("a", "i1", again=True); self.assertTrue(s.wait_idle()); row = s.solve_list("a")["rows"][0]; self.assertEqual((row["reasonState"], row["reason"]["what"]), ("ready", "W")); self.assertIn("internet", row["reasonProblem"].lower())
         with self.assertRaises(solve.SolveError): s.solve_explain("zzz", "i1")
+    def solved(self, **more):
+        """A run that ended, as Solver saves it."""
+        at = self.now.t.astimezone(d.timezone.utc).isoformat()
+        return dict({"name": "crash-fix-x", "app": "A", "runId": "r", "url": "", "issues": ["i1"], "startedAt": at, "endedAt": at, "folder": "/a", "startEnded": True, "before": None,
+                     "last": {"state": "approved", "text": "Fixed", "step": "", "url": "", "branch": "crash-fix-x", "folder": "", "results": [{"issue": "i1", "result": "simple", "commit": "c1"}]}}, **more)
+    def tracked(self):
+        store.save("apps", [{"id": "a", "name": "A", "folder": "/a", "platform": "android", "projectId": "p", "appId": "a"}]); s = self.with_solver(); s.refresh("a"); self.looks = []
+        client = mock.Mock(); client.versions.return_value = {"170.0 (170)": 1}; client.releases.return_value = ["171.0 (171)", "170.0 (170)", "171.0.debug (171)"]; client.crashing_versions.return_value = []
+        client.summary.side_effect = lambda start, end, version=None, issue=None: {"crashes": 1, "users": 1, "totalUsers": 900}
+        s._tracker._client = lambda app: client; s._tracker._history = lambda app, commit, since: self.looks.append((commit, since)) or {"merged": False, "date": "", "versions": [], "fresh": True}; return s
+    def test_a_solved_crash_is_followed(self):
+        s = self.tracked(); self.assertEqual(s.tracking()["tracking"], []); store.save("solves", {"a": self.solved()})
+        store.save("periods", {"a": {"latest|90d": {"rows": [{"id": "i1"}]}}})  # as saved by an older CrashWatch
+        entry = s.tracking()["tracking"][0]; self.assertEqual((entry["issue"], entry["state"], entry["title"]), ("i1", "not_found", "i1"), "the saved report tells its title"); self.assertEqual(self.looks, [])
+        s.tick(); self.assertTrue(s.wait_idle()); self.assertEqual(self.looks, [], "before six"); self.six(); s.tick(); self.assertTrue(s.wait_idle()); self.assertEqual(len(self.looks), 1); s.tick(); self.assertTrue(s.wait_idle()); self.assertEqual(len(self.looks), 1)
+        self.assertNotIn("runs", s.tracking()["tracking"][0]); self.assertEqual(s.message()["lines"][0]["fixes"], 1)
+        s.fix_version("a", "i1", "171"); self.assertTrue(s.wait_idle()); out = s.tracking(); self.assertEqual((out["tracking"][0]["state"], out["tracking"][0]["version"]), ("still", "171.0 (171)")); self.assertEqual(out["versions"], {"a": ["171.0 (171)", "170.0 (170)"]}); self.assertEqual((out["tracking"][0]["app"], out["tracking"][0]["branchName"], out["tracking"][0]["noCode"], out["tracking"][0]["off"], out["still"]), ("a", "master", False, "", 1))
+        self.assertEqual((s.message()["lines"][0]["still"], s.message()["lines"][0]["fixes"]), (1, 1)); self.assertNotIn("still", s.message()["text"].lower())
+    def test_the_crash_page_can_solve(self):
+        """Its version and period are not the ones of the message, so the crash is taken from its own report."""
+        s = self.tracked(); self.now.t += d.timedelta(minutes=1); s.message_version("a", "168.0 (168)"); s.message_period("30d"); self.assertTrue(s.wait_idle())
+        with self.assertRaises(solve.SolveError): s.solve("a", ["i2"])
+        page = s.page("a"); self.assertEqual((page["solve"], page["off"], page["fixes"], page["still"]), (None, "", [], 0)); self.assertEqual([r["blocked"] for r in page["report"]["rows"]], ["", ""])
+        s.solve("a", ["i2"], "page"); self.assertTrue(s.wait_idle()); self.assertEqual(store.load("solves", {})["a"]["from"], "170.0 (170)"); page = s.page("a"); self.assertEqual((page["solve"]["issues"], page["solve"]["state"]), (["i2"], "solving")); self.assertIn("being solved", page["off"])
+    def test_message_about_all_versions(self):
+        for period in ("7d", "30d"):
+            s = self.tracked(); s._build = lambda app, choice: dict(self.fresh(choice), version=None); s._short = lambda app, choice, period: dict(self.short(app, choice, period), version=None)
+            s.message_period(period); s.message_version("a", "all"); self.assertTrue(s.wait_idle()); line = s.message()["lines"][0]; self.assertEqual((line["choice"], line["stale"]), ("all", False)); self.assertIn("(all versions) :", line["text"])
+            out = s.solve_list("a"); self.assertIsNone(out["version"]); self.assertTrue(out["rows"]); self.assertEqual(s.choice("a"), "latest")
+    def still_in(self, version):
+        """The crash i1 was solved, and it happens again in this version."""
+        s = self.tracked(); store.save("solves", {"a": self.solved()}); s.tracking()
+        def put(f): f["a"]["i1"].update(state="still", version="169.0", after={"versions": [version], "crashes": 2, "users": 2, "all": 900, "seen": [[version, 2]]})
+        store.update("fixes", {}, put); s._solver.start = mock.Mock(); return s
+    def test_solve_again_uses_a_version_where_it_still_happens(self):
+        s = self.still_in("170.0 (170)"); s.solve("a", ["i1"], "any"); app, found, period, ids = s._solver.start.call_args[0]
+        self.assertEqual((found["version"], period, ids, found["fetchedAt"]), ("170.0 (170)", "7d", ["i1"], store.load("reports", {})["a"]["latest"]["fetchedAt"]))
+    def test_solve_again_without_a_report_of_that_version(self):
+        """The only saved report is of the version before the fix. Its crashes would tell Claude nothing."""
+        s = self.still_in("171.0 (171)"); s.solve("a", ["i1"], "any"); app, found, period, ids = s._solver.start.call_args[0]
+        self.assertEqual((found["version"], period, [r["id"] for r in found["rows"]]), ("171.0 (171)", "90d", ["i1"])); self.assertTrue(found["rows"][0]["title"]); self.assertTrue(d.datetime.fromisoformat(found["fetchedAt"]).tzinfo)
+    def test_solve_again_needs_a_crash_that_still_happens(self):
+        s = self.still_in("171.0 (171)")
+        with self.assertRaises(solve.SolveError): s.solve("a", ["i2"], "any")
+    def test_solve_uses_what_the_page_shows(self):
+        """Another tab can have changed the version since."""
+        s = self.tracked(); s._solver.start = mock.Mock();
+        store.update("reports", {}, lambda r: r["a"].__setitem__("all", dict(r["a"]["latest"], version=None)))
+        s.solve("a", ["i1"], "page", "all", "7d"); self.assertIsNone(s._solver.start.call_args[0][1]["version"]); s.solve("a", ["i1"], "page"); self.assertEqual(s._solver.start.call_args[0][1]["version"], "170.0 (170)")
+    def test_the_next_run_does_not_lose_the_last_one(self):
+        s = self.tracked(); store.save("solves", {"a": self.solved()}); s.solve("a", ["i2"]); self.assertTrue(s.wait_idle()); self.assertEqual([e["issue"] for e in s.tracking()["tracking"]], ["i1"])
+        record = store.load("solves", {})["a"]; self.assertEqual((record["from"], record["rows"]["i2"]["title"]), ("170.0 (170)", "i2"))
+    def test_a_run_that_ends_is_followed_at_once(self):
+        """yok can bring an older run back in the same moment, and that one takes the only place."""
+        s = self.tracked(); s.solve("a", ["i1"]); self.assertTrue(s.wait_idle()); record = store.load("solves", {})["a"]; self.now.t += d.timedelta(minutes=2)
+        self.yok.runs.return_value = [{"id": "r-1", "name": record["name"], "status": "completed", "current": "", "cwd": "/a"}, {"id": "r-0", "name": "crash-old-1130-010101", "status": "running", "current": "find-cause", "prompt": "", "cwd": "/a"}]
+        with mock.patch.object(solve, "results", lambda folder, name: [{"issue": "i1", "result": "simple", "commit": "c" * 40, "cause": "", "tried": "", "note": "", "logs": []}] if name == record["name"] else []): s._solver._ask()
+        self.assertEqual(store.load("solves", {})["a"]["name"], "crash-old-1130-010101"); self.assertEqual([(e["issue"], e["run"], e["title"]) for e in s.tracking()["tracking"]], [("i1", record["name"], "i1")])
+    def test_following_never_stops_the_page_or_the_daily_check(self):
+        s = self.tracked(); store.save("solves", {"a": self.solved(last="junk"), "b": 5}); self.six()
+        with mock.patch("traceback.print_exc"):
+            self.assertEqual(s.tracking()["tracking"], []); s._tracker.tick = s._tracker.list = mock.Mock(side_effect=KeyError("x")); s.tick(); self.assertTrue(s.wait_idle()); self.assertEqual(s.tracking()["tracking"], []); s.message()
+        self.assertEqual(store.load("days", {})["done"], {"a": self.now.t.date().isoformat()})
     def test_solve_list_without_code_has_no_reasons(self):
         store.save("apps", [{"id": "a", "name": "A", "folder": ""}]); s = self.with_solver(); s.refresh("a"); s.solve_explain("a", "i1"); self.assertTrue(s.wait_idle()); out = s.solve_list("a"); self.assertEqual((out["noCode"], out["rows"][0]["reasonState"]), (True, "none"))
     def test_solve_list_with_gaps(self):

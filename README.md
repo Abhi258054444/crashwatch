@@ -57,7 +57,7 @@ The Dashboard also writes an **App Crash Status** message from the last 7 days. 
 
 **Solve** lets Claude find the cause of a crash, fix it and test the fix. It needs [yok](https://github.com/vertexcover-io/yok), a separate free tool. Install yok and its Claude plugin (its README shows both), run `yok init` in the app's project folder, then run `crashwatch doctor`.
 
-In the **App Crash Status** table, click **View crashes**. Tick up to 5 crashes and click **Solve**. It then works by itself:
+Open a crash and click **Solve this crash**. To solve up to 5 crashes at once, click **View crashes** in the **App Crash Status** table, tick them and click **Solve**. It then works by itself:
 
 1. **Find the cause.** If the cause is not clear, no code is changed, and you get log lines to add.
 2. **Fix it**, and **review** the fix (up to 2 rounds). A fix may only stop the crash.
@@ -72,6 +72,18 @@ Good to know:
 - On Android it uses the first emulator that `emulator -list-avds` shows. Without an emulator, a fix that needs QA is reported as "Fixed, not proven".
 - "Fixed and proven": the crash was seen before the fix and not after it. "Fixed, QA skipped" and "Fixed, not proven": nobody saw the crash itself, so test these with care.
 - Crashes from mod APKs cannot be ticked. Crashes from debug builds can, but only code that is in the main branch can be fixed.
+
+### Is a solved crash really gone?
+
+The **Tracking** page, at the top of every page, follows every crash that Solve fixed. Once a day it looks for the fix in your main branch, finds the first version that has it, and counts the crash in that version and all later ones. Merge the branch as you always do.
+
+- **Merge the fix branch**: the fix was not found in your main branch yet, only on its own. A fix that was copied by hand or squashed with other changes is not found either. Press **Change version** and type the version.
+- **Waiting for release**: merged, but fewer than 20 people use a version with the fix.
+- **No crash so far**: not enough users to be sure. It shows how many are needed.
+- **Gone**: no crash for at least 7 days, with 3 times as many users as it took to see one affected user before, and at least 300.
+- **Still happening**: the crash came back in a version with the fix. The Dashboard shows this too.
+
+A crash is followed for 90 days after the release. Test builds, such as `171.0.debug`, never count. If a build was made before the merge but released after it, CrashWatch cannot know that, so correct the version with **Change version**.
 
 ## What it reads and sends
 

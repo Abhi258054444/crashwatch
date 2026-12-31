@@ -3,8 +3,8 @@ import datetime
 import re
 from concurrent.futures import ThreadPoolExecutor
 
-from . import classify, store
-from .analyze import steps, trace
+from . import analyze, classify, store
+from .analyze import steps, trace_lines
 
 
 PERIODS = {"24h": 1, "7d": 7, "30d": 30, "90d": 90}
@@ -101,12 +101,15 @@ def _row(app, issue, events, version):
     limits = dict(classify.DEFAULT_LIMITS, **(app.get("limits") or {}))
     line = int(frame.get("line") or 0)
     file = frame.get("file") or ""
-    place = "%s:%d" % (file, line) if file and line and "@@" not in file else ".".join(issue["title"].split(" - ")[-1].split(".")[-2:])
+    title = re.sub(r"^\[[^\]]*\] (?=.)", "", issue["title"]).split(" - ")[-1].strip()  # iOS puts the library first: [libobjc.A.dylib] name
+    place = "%s:%d" % (file, line) if file and line and "@@" not in file else title if "::" in title or title.startswith(("[", "-", "+")) else ".".join(title.split(".")[-2:])
     keep = ("exceptions", "breadcrumbs", "device", "operatingSystem", "version", "processState")
     return dict(issue, origin=classify.origin(issue, events, app.get("platform")), kind=source["kind"], label=source["label"], place=place, file=file, line=line, symbol=frame.get("symbol") or "",
+                library="" if file else frame.get("library") or "",
                 priority=classify.priority(issue["users"], issue["crashes"], issue["signals"], source["kind"], limits),
                 version=_name(event, "version") or version or "", device=_name(event, "device"), time=event.get("eventTime") or "",
-                events=[_event(e) for e in events], event={k: event[k] for k in keep if k in event})
+                events=[_event(e) for e in events],
+                event=dict({k: event[k] for k in keep if k in event}, **({"threads": [analyze.crashed_thread(event)]} if event.get("threads") and not any((ex or {}).get("frames") for ex in event.get("exceptions") or []) else {})))
 
 
 def _name(event, part):
@@ -115,8 +118,14 @@ def _name(event, part):
 
 def _event(event):
     """What the page shows about one crash. IDs of the installation and the user are left out."""
+    lines = trace_lines(event)
+    own, line = [], 0  # the numbers of the lines in the app's own code; a message can have several lines
+    for text, mine in lines:
+        own += [line] if mine else []
+        line += text.count("\n") + 1
     return {"time": event.get("eventTime") or "", "device": _name(event, "device"), "version": _name(event, "version"),
-            "system": (event.get("operatingSystem") or {}).get("displayVersion") or "", "trace": trace(event), "steps": steps(event, 200),
+            "system": (event.get("operatingSystem") or {}).get("displayVersion") or "", "trace": "\n".join(text for text, _ in lines),
+            "own": own, "steps": steps(event, 200),
             "logs": [{"time": g.get("logTime") or "", "text": str(g.get("message") or "")[:1000]} for g in (event.get("logs") or [])[-200:]],
             "keys": {str(k)[:100]: str(v)[:1000] for k, v in (event.get("customKeys") or {}).items()}, "facts": _facts(event)}
 

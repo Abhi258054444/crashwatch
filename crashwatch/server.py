@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import detect, mirror, store
 from .solve import SolveError
+from .track import TrackError
 from .yok import YokError
 from .report import PERIODS
 from .classify import DEFAULT_LIMITS
@@ -118,7 +119,10 @@ def make(service, port=PORT, check=live_check, setup=None):
         app_id, ids = known(body), body.get("issues")
         if not (isinstance(ids, list) and ids and all(isinstance(i, str) for i in ids)):
             raise BadRequest("Tick at least one crash.")
-        service.solve(app_id, ids)
+        source = body.get("source")
+        shown = (body.get("choice"), body.get("period"))
+        shown = shown if source == "page" and isinstance(shown[0], str) and shown[1] in ("24h", "7d", "30d", "90d") else ()
+        service.solve(app_id, ids, *([source] if source in ("page", "any") else []), *shown)
         return service.solve_list(app_id)
 
     def solve_stop(body):
@@ -126,6 +130,11 @@ def make(service, port=PORT, check=live_check, setup=None):
         app_id = str(body.get("app") or "")
         service.solve_stop(app_id)
         return service.solve_list(app_id) if service.app(app_id) else {}
+
+    def fix_version(body):
+        app_id = known(body)
+        service.fix_version(app_id, str(body.get("issue") or ""), body.get("version"))
+        return service.tracking()
 
     def find(body):
         try:
@@ -185,7 +194,7 @@ def make(service, port=PORT, check=live_check, setup=None):
 
     posts = {"/api/message/version": message_version, "/api/message/period": message_period, "/api/message/text": message_text, "/api/message/copied": message_copied,
              "/api/message/refresh": message_refresh, "/api/refresh": refresh, "/api/period": period, "/api/version": version, "/api/explain": explain, "/api/crash": crash, "/api/detect": find,
-             "/api/solve/list": solve_list, "/api/solve/explain": solve_explain, "/api/solve/start": solve_start, "/api/solve/stop": solve_stop,
+             "/api/solve/list": solve_list, "/api/solve/explain": solve_explain, "/api/solve/start": solve_start, "/api/solve/stop": solve_stop, "/api/fix/version": fix_version,
              "/api/choose-folder": lambda b: {"folder": pick_folder()}, "/api/apps": save_app, "/api/apps/remove": remove_app,
              "/api/setup/status": lambda b: dict(setup.status(), quick=quick.state()), "/api/setup/progress": lambda b: quick.state(),
              "/api/setup/all": lambda b: quick.start(str(b.get("project") or ""), bool(b.get("again"))), "/api/setup/signin": lambda b: setup.signin(),
@@ -230,7 +239,9 @@ def make(service, port=PORT, check=live_check, setup=None):
                 return self._send(204, b"", "image/x-icon")
             if url.path == "/api/overview":
                 return self._send(200, {"apps": service.apps(), "ready": bool(store.load("setup", {}).get("quotaProject")), "limits": DEFAULT_LIMITS,
-                                        "cards": service.overview(), "message": service.message()})
+                                        "cards": service.overview(), "message": service.message(), "still": service.still()})
+            if url.path == "/api/tracking":
+                return self._send(200, dict(service.tracking(), apps=service.apps(), ready=bool(store.load("setup", {}).get("quotaProject")), limits=DEFAULT_LIMITS))
             if url.path == "/api/state":
                 apps = service.apps()
                 wanted = urllib.parse.parse_qs(url.query).get("app", [""])[0]
@@ -255,7 +266,7 @@ def make(service, port=PORT, check=live_check, setup=None):
                 self._send(200, action(body))
             except BadRequest as e:
                 self._send(e.status, {"error": str(e)})
-            except (SolveError, YokError) as e:
+            except (SolveError, TrackError, YokError) as e:
                 self._send(400, {"error": str(e)})
             except ValueError:
                 self._send(400, {"error": "Bad request"})

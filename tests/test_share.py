@@ -56,6 +56,8 @@ class ShareTest(unittest.TestCase):
             plain = {"state": state, "text": expected}
             self.assertEqual((out["message"]["lines"][0], out["deep"], out["solve"]), ({"id": "a", "solve": plain, "busy": False, "error": None}, [[{"solve": plain}]], None), text)
             self.assertNotIn(b"SECRET", d)
+    def test_solved_crashes_are_not_shown(self):
+        self.assertEqual(share.clean({"title": "A", "still": 2, "fixes": 3}), {"title": "A", "still": 0, "fixes": 0}); self.assertNotIn("/api/fix/version", share.VIEW); self.assertNotIn("/api/tracking", share.VIEW); self.assertEqual(share.clean({"off": "Delete /Users/me/solves.json"}), {"off": ""})
     def test_nobody_can_be_told_apart(self):
         params = {"userId": "SECRET1", "purchase_order_id": "SECRET2", "device_id": "SECRET3", "phoneNumber": "SECRET4", "fcm_token": "SECRET5", "note": "mail SECRET6@example.com now", "category_id": "7", "SECRET7@example.com": "x"}
         raw = {"eventTime": "2026-12-29T09:31:54Z", "installationUuid": "SECRET8", "user": {"id": "SECRET9"}, "device": {"displayName": "Google (Pixel 6a)", "architecture": "ARM64"},
