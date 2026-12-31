@@ -8,9 +8,11 @@ import signal
 import subprocess
 import tempfile
 
-from . import firebase
+from . import firebase, store
 
 WORKFLOW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workflows", "crash-solve.yaml")
+# The first yok that runs the steps in written order and refuses dependsOn.
+WRITTEN_ORDER = (0, 0, 25)
 # Seconds. A start takes longer, because yok first checks the project.
 START_LIMIT, LIMIT = 120, 20
 # yok's words when it is asked to stop a run too early (stopRun in its server/src/run.ts).
@@ -36,7 +38,8 @@ def ready(folder):
 
 def check(folder, limit=LIMIT):
     """What yok's own doctor says about this Mac and this folder. It ends with an error code when a check failed, so only the answer counts."""
-    code, out, err = _call(["doctor", "--json", "--workflow", WORKFLOW], limit, folder)
+    with tempfile.TemporaryDirectory() as own:
+        code, out, err = _call(["doctor", "--json", "--workflow", _workflow(own)], limit, folder)
     try:
         found = json.loads(out)["results"]
     except (ValueError, KeyError, TypeError):
@@ -47,7 +50,7 @@ def check(folder, limit=LIMIT):
 
 
 def start(folder, name, prompt):
-    code, out, err = _call(["run", WORKFLOW, "--name", name, "--no-attach", "--no-open", "--learning", "false",
+    code, out, err = _call(["run", _workflow(os.path.join(store.place(), "workflow")), "--name", name, "--no-attach", "--no-open", "--learning", "false",
                             "--prompt", prompt], START_LIMIT, folder)
     if code:
         raise YokError("yok could not start the run. " + (_blocked(err) or _words(code, out, err)))
@@ -75,6 +78,29 @@ def stop(run_id):
     code, out, err = _call(["stop", run_id], LIMIT)
     if code:
         raise YokError("yok could not stop the run. " + _words(code, out, err))
+
+
+def _workflow(folder):
+    """The workflow file in the form that the installed yok reads, if need be a copy in `folder`. An unreadable version counts as a new one."""
+    try:
+        words = _call(["--version"], LIMIT)[1]
+    except YokUnsure as e:
+        raise YokError(str(e)) from None  # nothing was started yet
+    version = re.search(r"(\d+)\.(\d+)\.(\d+)", words)
+    if version and tuple(map(int, version.groups())) < WRITTEN_ORDER:
+        return WORKFLOW
+    with open(WORKFLOW, encoding="utf-8") as f:
+        text = re.sub(r"^ +dependsOn: .*\n", "", f.read(), flags=re.M)
+    # A run reads its file again at every step, so the copy stays, always at the same place.
+    path = os.path.join(folder, os.path.basename(WORKFLOW))
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=folder, delete=False) as f:
+            f.write(text)
+        os.replace(f.name, path)
+    except OSError as e:
+        raise YokError("The workflow could not be written: %s" % e.strerror) from None
+    return path
 
 
 def _environment():

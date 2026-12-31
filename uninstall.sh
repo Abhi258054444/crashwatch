@@ -7,7 +7,7 @@ HOME_DIR="$HOME/Library/Application Support/CrashWatch"
 main() {
   launchctl bootout "gui/$UID/com.crashwatch.app" 2>/dev/null || true
   rm -f "$HOME/Library/LaunchAgents/com.crashwatch.app.plist"
-  rm -rf "$HOME_DIR/program" "$HOME_DIR/code" "$HOME_DIR/tools" "$HOME_DIR"/tools-new-*
+  rm -rf "$HOME_DIR/program" "$HOME_DIR/code" "$HOME_DIR/tools" "$HOME_DIR/workflow" "$HOME_DIR"/tools-new-*
   local folder
   for folder in "$HOME/.local/bin" /usr/local/bin /opt/homebrew/bin; do
     case ":$PATH:$HOME/.local/bin:" in *":$folder:"*)

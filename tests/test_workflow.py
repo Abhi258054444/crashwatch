@@ -1,5 +1,5 @@
 import json, os, re, shutil, subprocess, tempfile, textwrap, unittest
-from crashwatch import solve
+from crashwatch import solve, yok
 FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "crashwatch", "workflows", "crash-solve.yaml")
 STEPS = ["ticket-fetcher", "create-workspace", "find-cause", "fix-crash", "review-loop", "review-fix", "crash-review", "needs-qa", "qa-loop", "qa-fix", "crash-qa", "report"]
 OWN = "crash-fix-x"
@@ -25,7 +25,8 @@ class WorkflowTest(unittest.TestCase):
     def said(self, name): return " ".join(self.node(name).split())
     @unittest.skipUnless(shutil.which("yok"), "yok is not installed")
     def test_compiles(self):
-        r = subprocess.run(["yok", "verify", FILE], cwd=self.repo, capture_output=True, text=True, timeout=60); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        file = yok._workflow(self.base + "/copy")
+        r = subprocess.run(["yok", "verify", file], cwd=self.repo, capture_output=True, text=True, timeout=60); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
     def test_only_the_own_branch_is_pushed(self):
         self.project(); before = self.heads(); self.assertEqual(self.settings["GIT_CONFIG_COUNT"], "2"); self.assertEqual(len(self.settings), 5)
         for ref in ("HEAD:master", "+HEAD:master", ":master", ":" + OWN, "HEAD:crash-fix-other", "HEAD:refs/heads/new", "HEAD:refs/tags/v1", "HEAD:refs/heads/%s/master" % OWN):
@@ -70,7 +71,9 @@ class WorkflowTest(unittest.TestCase):
         for word in ("visual-pr", "await-approval", "baseline", "manual-qa"): self.assertNotIn(word, self.text)
         self.assertEqual(set(re.findall(r'"([a-z-]+)":', self.text)) & set(STEPS), set()); self.assertEqual(set(STEPS) - {"review-loop", "qa-loop"}, set(solve.STEPS))
     def test_what_goes_on(self):
-        self.assertIn('when: "{{ nodes.find-cause.output.fix }}"', self.node("fix-crash")); self.assertIn('when: "{{ nodes.needs-qa.output.qa }}"', self.node("qa-loop"))
+        self.assertIn('when: "{{ nodes.find-cause.output.fix }}"', self.node("fix-crash")); self.assertIn('when: "{{ nodes.find-cause.output.fix and nodes.needs-qa.output.qa }}"', self.node("qa-loop"))
+        # A yok without dependsOn does not skip a step because the one before it was skipped.
+        for name in ("review-loop", "needs-qa"): self.assertIn('when: "{{ nodes.find-cause.output.fix }}"', self.node(name).split("nodes:\n")[0], name)
         for name in ("review-fix", "qa-fix"): self.assertIn('when: "{{ iteration.index > 1 }}"', self.node(name))
         self.assertNotIn("dependsOn:", self.node("report").split("prompt:")[0], "a dependency that was skipped would skip the report too")
     def test_every_prompt_has_the_rules(self):

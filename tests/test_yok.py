@@ -5,6 +5,10 @@ from crashwatch import firebase, yok
 FAKE = """#!%s
 import json, os, subprocess, sys, time
 here = os.path.dirname(os.path.abspath(__file__))
+if sys.argv[1:] == ["--version"]:
+    with open(here + "/version") as f: words = f.read()
+    if words == "slow": time.sleep(20)
+    print(words); sys.exit(0)
 with open(here + "/asked", "w") as f: json.dump({"argv": sys.argv[1:], "cwd": os.getcwd(), "stdin": sys.stdin.read(), "env": dict(os.environ)}, f)
 with open(here + "/reply") as f: reply = json.load(f)
 sys.stdout.buffer.write(reply["out"].encode()); sys.stderr.buffer.write(reply["err"].encode()); sys.stdout.flush()
@@ -40,8 +44,11 @@ class YokTest(unittest.TestCase):
         # The real environment() puts Homebrew first, where the real yok is. Only the fake may be found.
         self.patch(firebase, "environment", lambda **more: dict(os.environ, PATH=self.bin, **more))
         self.assertEqual(firebase.tool("yok"), self.fake)
-        self.reply()
+        self.version("0.0.20"); self.reply()
+        self.patch(os, "environ", dict(os.environ, CRASHWATCH_HOME=os.path.dirname(self.bin) + "/data"))
 
+    def version(self, words):
+        with open(self.bin + "/version", "w") as f: f.write(words)
     def patch(self, obj, name, value):
         p = mock.patch.object(obj, name, value); p.start(); self.addCleanup(p.stop)
     def reply(self, out=STARTED, err="", code=0, sleep=0, child=False):
@@ -53,6 +60,29 @@ class YokTest(unittest.TestCase):
         return str(caught.exception)
     def start(self): return yok.start(self.folder, "crash-x", "/tmp/crashes.json")
 
+    def test_each_yok_gets_the_form_that_it_reads(self):
+        """yok 0.0.25 ended dependsOn, which the versions before it need."""
+        with open(yok.WORKFLOW) as f: old = f.read()
+        copy = os.environ["CRASHWATCH_HOME"] + "/workflow/crash-solve.yaml"
+        for words in ("0.0.20", "0.0.24\n"): self.version(words); self.start(); self.assertEqual(self.asked()["argv"][1], yok.WORKFLOW, words)
+        self.assertFalse(os.path.exists(copy))
+        for words in ("0.0.25", "0.0.29\n", "0.1.0", "1.0.0", "yok 0.0.30-rc.1", "what?", ""):
+            self.version(words); self.start(); self.assertEqual(self.asked()["argv"][1], copy, words)
+            with open(copy) as f: new = f.read()
+            self.assertEqual([l for l in old.splitlines() if not l.strip().startswith("dependsOn:")], new.splitlines()); self.assertNotIn("dependsOn:", new)
+        with open(copy, "w") as f: f.write("from an older CrashWatch")
+        self.version("0.0.29"); self.start()
+        with open(copy) as f: self.assertEqual(f.read(), new)
+        self.assertEqual(os.listdir(os.path.dirname(copy)), ["crash-solve.yaml"])
+    def test_a_check_writes_nothing(self):
+        """The doctor only looks."""
+        self.version("0.0.29"); self.reply(out='{"results": []}'); yok.check(self.folder); argv = self.asked()["argv"]; self.assertEqual(argv[:3] + [os.path.basename(argv[3])], ["doctor", "--json", "--workflow", "crash-solve.yaml"])
+        self.assertNotEqual(argv[3], yok.WORKFLOW); self.assertFalse(os.path.exists(argv[3])); self.assertFalse(os.path.exists(os.environ["CRASHWATCH_HOME"]))
+    def test_no_version_means_no_run(self):
+        """Nothing was started, so this is no unsure answer, which would keep the crash waiting for a run."""
+        self.version("slow"); self.patch(yok, "LIMIT", 0.5)
+        with self.assertRaises(yok.YokError) as e: self.start()
+        self.assertNotIsInstance(e.exception, yok.YokUnsure); self.assertFalse(os.path.exists(self.bin + "/asked"))
     def test_android_tools(self):
         """yok's server keeps the environment of the call that starts it, and launchd's has no Android tools and no Java."""
         home = os.path.dirname(self.bin) + "/home"; sdk = home + "/Library/Android/sdk"; java = home + "/jdk"; plain = {"HOME": home, "PATH": "/usr/bin"}

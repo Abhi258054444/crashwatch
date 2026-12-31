@@ -17,6 +17,8 @@ inputs:
   prompt:
     type: string
     required: true
+# Each dependsOn names the step before it. yok 0.0.25 and later refuse the word, and yok.py leaves it out
+# for them. There a skipped step does not skip the next ones, so each one has its own `when`.
 nodes:
   - id: ticket-fetcher
     type: agent
@@ -108,6 +110,7 @@ nodes:
   # Round 2 fixes what round 1 found and checks only that.
   - id: review-loop
     type: loop
+    when: "{{ nodes.find-cause.output.fix }}"
     dependsOn: [fix-crash]
     until: "{{ iteration.nodes.crash-review.output.verdict == 'APPROVED' or iteration.index == iteration.max }}"
     maxIterations: 2
@@ -169,6 +172,7 @@ nodes:
   # unreadable, not approved or bigger than a simple check means QA.
   - id: needs-qa
     type: exec
+    when: "{{ nodes.find-cause.output.fix }}"
     dependsOn: [review-loop]
     input:
       workspace: "{{ nodes.create-workspace.output }}"
@@ -202,7 +206,7 @@ nodes:
   # yok's own QA. It ends when nothing fails any more, or after round 3.
   - id: qa-loop
     type: loop
-    when: "{{ nodes.needs-qa.output.qa }}"
+    when: "{{ nodes.find-cause.output.fix and nodes.needs-qa.output.qa }}"
     dependsOn: [needs-qa]
     until: "{{ iteration.nodes.crash-qa.output.status != 'FAIL' or iteration.index == iteration.max }}"
     maxIterations: 3
