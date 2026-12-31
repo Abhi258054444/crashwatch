@@ -84,6 +84,7 @@ class ServerTest(unittest.TestCase):
         store.save("apps", [dict(APP, id="x")]); listed = {"rows": [], "solve": None}
         self.assertEqual(self.post("/api/solve/list", {"app": "x"}), (200, listed))
         self.assertEqual(self.post("/api/solve/start", {"app": "x", "issues": ["i1", "i2"]}), (200, listed))
+        self.svc.solve_explain = lambda i, n, again=False: self.why.append((i, n, again)); self.why = []; self.assertEqual(self.post("/api/solve/explain", {"app": "x", "issue": "i1", "again": True}), (200, listed)); self.assertEqual(self.why, [("x", "i1", True)]); self.svc.log.pop()
         self.assertEqual(self.post("/api/solve/stop", {"app": "x"}), (200, listed))
         self.assertEqual(self.svc.log, [("list", "x"), ("solve", "x", ["i1", "i2"]), ("list", "x"), ("stop", "x"), ("list", "x")])
         for path in ("list", "start"): self.assertEqual(self.post("/api/solve/" + path, {"app": "no", "issues": ["i1"]})[0], 404, path)

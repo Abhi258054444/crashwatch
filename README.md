@@ -71,7 +71,7 @@ Good to know:
 - A run can push only its own branch, never your main branch. A git hook in `~/.crashwatch-solve/hooks` refuses the rest. Git can be told to skip hooks. The run is told not to, but to be fully safe, also block direct pushes to your main branch at your git host. During a run the project's own git hooks do not run.
 - On Android it uses the first emulator that `emulator -list-avds` shows. Without an emulator, a fix that needs QA is reported as "Fixed, not proven".
 - "Fixed and proven": the crash was seen before the fix and not after it. "Fixed, QA skipped" and "Fixed, not proven": nobody saw the crash itself, so test these with care.
-- Crashes from mod APKs and debug builds cannot be ticked.
+- Crashes from mod APKs cannot be ticked. Crashes from debug builds can, but only code that is in the main branch can be fixed.
 
 ## What it reads and sends
 

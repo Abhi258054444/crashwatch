@@ -15,8 +15,10 @@ def event(n, **more):
     return dict(copy.deepcopy(EV[3]["events"][0]), eventTime="2026-12-2%dT16:08:00Z" % n, breadcrumbs=crumbs, user={"id": "u-secret"},
                 installationUuid="install-secret", customKeys={"k": "key-secret"}, logs=[{"message": "log-secret"}], **more)
 class BlockedTest(unittest.TestCase):
+    def test_claude_is_told_about_a_debug_build(self):
+        for origin, told in (("debug", True), ("start", False), ("", False)): self.assertIs(solve.brief({}, [{"id": "a", "origin": origin}], {}, {})["crashes"][0]["debugBuild"], told)
     def test_blocked(self):
-        for origin, text in (("mod", "Comes from a changed (mod) APK"), ("maybe_mod", "Comes from a changed (mod) APK"), ("debug", "Comes from a debug build"), ("start", ""), ("", "")):
+        for origin, text in (("mod", "Comes from a changed (mod) APK"), ("maybe_mod", "Comes from a changed (mod) APK"), ("debug", ""), ("start", ""), ("", "")):
             for kind in ("own", "library", "system"):
                 self.assertEqual(solve.blocked({"origin": origin, "kind": kind}), text)
 class BriefTest(unittest.TestCase):

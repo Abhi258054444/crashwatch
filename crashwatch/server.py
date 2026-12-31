@@ -109,6 +109,11 @@ def make(service, port=PORT, check=live_check, setup=None):
     def solve_list(body):
         return service.solve_list(known(body))
 
+    def solve_explain(body):
+        app_id = known(body)
+        service.solve_explain(app_id, str(body.get("issue") or ""), again=bool(body.get("again")))
+        return service.solve_list(app_id)
+
     def solve_start(body):
         app_id, ids = known(body), body.get("issues")
         if not (isinstance(ids, list) and ids and all(isinstance(i, str) for i in ids)):
@@ -180,7 +185,7 @@ def make(service, port=PORT, check=live_check, setup=None):
 
     posts = {"/api/message/version": message_version, "/api/message/period": message_period, "/api/message/text": message_text, "/api/message/copied": message_copied,
              "/api/message/refresh": message_refresh, "/api/refresh": refresh, "/api/period": period, "/api/version": version, "/api/explain": explain, "/api/crash": crash, "/api/detect": find,
-             "/api/solve/list": solve_list, "/api/solve/start": solve_start, "/api/solve/stop": solve_stop,
+             "/api/solve/list": solve_list, "/api/solve/explain": solve_explain, "/api/solve/start": solve_start, "/api/solve/stop": solve_stop,
              "/api/choose-folder": lambda b: {"folder": pick_folder()}, "/api/apps": save_app, "/api/apps/remove": remove_app,
              "/api/setup/status": lambda b: dict(setup.status(), quick=quick.state()), "/api/setup/progress": lambda b: quick.state(),
              "/api/setup/all": lambda b: quick.start(str(b.get("project") or ""), bool(b.get("again"))), "/api/setup/signin": lambda b: setup.signin(),

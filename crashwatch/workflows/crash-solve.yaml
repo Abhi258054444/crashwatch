@@ -52,6 +52,9 @@ nodes:
       check, not a fact. Then choose:
       - the code already has a fix: `fix` is false, and `note` names that commit;
       - the code proves the cause, or makes one cause clearly the most likely: `fix` is true;
+      - when `debugBuild` is true, the crash comes from a developer's build, so its code may not be
+        pushed yet. When the code that crashed is not in the workspace, `fix` is false, and `note`
+        says so and asks for that branch;
       - the cause is unclear: `fix` is false, and `logs` holds the log lines that would show the
         cause, each with its file and place. Never plan a guess.
 

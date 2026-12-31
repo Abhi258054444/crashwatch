@@ -88,5 +88,6 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("never a connected phone", said); self.assertIn("When there is no Android emulator, do not make one", said)
     def test_a_fix_only_stops_the_crash(self):
         self.assertIn("no new toast, dialog, text, screen, setting or other thing that a user can see", self.said("find-cause")); self.assertIn("Never add or change a toast", self.said("fix-crash")); self.assertIn("other visible change is a High finding", self.said("crash-review"))
+    def test_code_of_a_debug_build_may_be_missing(self): self.assertIn("when `debugBuild` is true", self.said("find-cause")); self.assertIn("is not in the workspace", self.said("find-cause"))
     def test_every_result_is_known(self):
         self.assertEqual(set(re.findall(r"^ *- `(\w+)`:", self.node("report"), re.M)), set(solve.OUTCOMES))

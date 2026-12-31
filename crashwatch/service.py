@@ -44,6 +44,7 @@ def main_choice(app):
 class Service:
     def __init__(self, clock, open_page, build=fetch_report, reason=ask_claude, update_code=mirror.update, short=fetch_short,
                  solver=solve.Solver):
+        self._events = solve.fetch_events
         self._clock, self._open, self._build, self._reason, self._update_code = clock, open_page, build, reason, update_code
         self._short = short
         self._lock = threading.RLock()
@@ -277,6 +278,12 @@ class Service:
                 self._failed.pop(key, None)
             self._pending.discard(key)
 
+    def _why(self, key, pending, failed):
+        """What a page shows as the reason of a crash. The key is its app, issue and version."""
+        reason = analyze.cached(*key)
+        state = "analyzing" if key in pending else "ready" if reason else "failed" if key in failed else "none"
+        return {"reason": reason, "reasonState": state, "reasonProblem": failed.get(key)}
+
     def _submit(self, pool, job, *args):
         def work():
             try:
@@ -397,10 +404,37 @@ class Service:
         key = self._message_key(app_id, self.message_choice(app))
         with self._lock:
             busy, error = key in self._running or key in self._starting, self._errors.get(key)
-        rows = [dict({k: row.get(k, v) for k, v in LISTED.items()}, blocked=solve.blocked(row), new=message.is_new(row, found.get("version"), reported, today))
+            pending, failed = set(self._pending), dict(self._failed)
+        rows = [dict({k: row.get(k, v) for k, v in LISTED.items()}, **self._why((app_id, row["id"], row.get("version") or ""), pending, failed), blocked=solve.blocked(row), new=message.is_new(row, found.get("version"), reported, today))
                 for row in found.get("rows", [])]
         return {"title": message.line(app, None, None, today)["title"], "version": found.get("version"), "period": self._period(), "rows": rows,
-                "busy": busy, "error": error, "off": self._solver.off(app), "solve": self._run_of(app_id)}
+                "busy": busy, "error": error, "noCode": app.get("folder") == "", "off": self._solver.off(app), "solve": self._run_of(app_id)}
+
+    def solve_explain(self, app_id, issue_id, again=False):
+        """Explain a crash of this list, which may be of another version or period than the app's own page."""
+        app = self._known(app_id)
+        found, period = self._message_report(app) or {}, self._period()
+        rows = [dict(r, version=r.get("version") or "") for r in found.get("rows", []) if r["id"] == issue_id]
+        self._submit(self._prepare, self._explain_listed, app, self._mark(app_id, rows, again), found, period)
+
+    def _explain_listed(self, app, rows, found, period):
+        """Only the report of 7 days keeps the record that Claude needs. For another one it is fetched first."""
+        ready = []
+        for row in rows:
+            key, problem = (app["id"], row["id"], row["version"]), None
+            try:
+                event = row.get("event") or next(iter(self._events(app, found, period, [row["id"]])[row["id"]]), {})
+                ready.append(dict(row, event=event, time=row.get("time") or event.get("eventTime") or ""))
+            except FirebaseError as e:
+                problem = str(e)
+            except Exception as e:
+                traceback.print_exc()
+                problem = "The crash could not be fetched (%s)." % type(e).__name__
+            if problem:
+                with self._lock:
+                    self._failed[key] = problem
+                    self._pending.discard(key)
+        self._explain(app, ready)
 
     def _run_of(self, app_id):
         """What the page shows about the app's run. A broken record must not take the Dashboard down."""
@@ -467,10 +501,8 @@ class Service:
             rows = []
             for row in result["rows"]:
                 key = (app_id, row["id"], row["version"])
-                reason = analyze.cached(app_id, row["id"], row["version"])
-                state = "analyzing" if key in pending else "ready" if reason else "failed" if key in failed else "none"
                 view = {k: v for k, v in row.items() if k not in ("event", "events", "trace", "steps")}
-                view.update(reason=reason, reasonState=state, reasonProblem=failed.get(key), isNew=row["id"] in result["newIds"])
+                view.update(self._why(key, pending, failed), isNew=row["id"] in result["newIds"])
                 if code and code.get("path") and row.get("kind") == "own":
                     where = (code["path"], code["commit"], row["file"], row["line"], row["symbol"])
                     if where not in self._snippets:

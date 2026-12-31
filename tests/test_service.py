@@ -183,6 +183,22 @@ class ServiceTest(unittest.TestCase):
         s.message_period("30d"); s.message_version("a", "168.0 (168)"); self.assertTrue(s.wait_idle()); out = s.solve_list("a"); line = s.message()["lines"][0]
         self.assertEqual(([r["id"] for r in out["rows"]], line["ids"], line["count"], out["version"], out["period"]), (["i1"], ["i1"], 1, "168.0 (168)", "30d")); self.assertIn("mod", out["rows"][0]["blocked"])
         self.assertEqual((s.choice("a"), s.period("a")), ("latest", "7d"))
+    def test_solve_list_tells_why(self):
+        """The reasons are the ones of the crash page, and a list of another period has no full record, so that is fetched."""
+        store.save("apps", [{"id": "a", "name": "A", "folder": "/a"}]); s = self.with_solver(); asked, fetched = [], []
+        def answer(app, row, info): asked.append((row["id"], row["event"]["eventTime"], row["time"], bool(row.get("again")))); analyze.remember(app["id"], row["id"], row["version"], {"what": "W", "why": "Y", "certainty": "likely"}, again=bool(row.get("again")))
+        s._events = lambda app, report, period, ids: fetched.append((report["version"], period, ids)) or {i: [{"eventTime": "2026-12-30T01:00:00Z"}] for i in ids}
+        s.message_period("30d"); s.message_version("a", "168.0 (168)"); self.assertTrue(s.wait_idle()); s._reason = answer
+        row = s.solve_list("a")["rows"][0]; self.assertEqual((row["reason"], row["reasonState"], row["reasonProblem"]), (None, "none", None))
+        s.solve_explain("a", "i1"); self.assertTrue(s.wait_idle()); row = s.solve_list("a")["rows"][0]; self.assertEqual((row["reason"]["what"], row["reasonState"]), ("W", "ready"))
+        self.assertEqual((asked, fetched), ([("i1", "2026-12-30T01:00:00Z", "2026-12-30T01:00:00Z", False)], [("168.0 (168)", "30d", ["i1"])]))
+        s.solve_explain("a", "i1"); s.solve_explain("a", "unknown"); self.assertTrue(s.wait_idle()); self.assertEqual(len(asked), 1, "it is there already")
+        s.solve_explain("a", "i1", again=True); self.assertTrue(s.wait_idle()); self.assertEqual(asked[-1][3], True)
+        def offline(*a): raise FirebaseError("offline")
+        s._events = offline; s.solve_explain("a", "i1", again=True); self.assertTrue(s.wait_idle()); row = s.solve_list("a")["rows"][0]; self.assertEqual((row["reasonState"], row["reason"]["what"]), ("ready", "W")); self.assertIn("internet", row["reasonProblem"].lower())
+        with self.assertRaises(solve.SolveError): s.solve_explain("zzz", "i1")
+    def test_solve_list_without_code_has_no_reasons(self):
+        store.save("apps", [{"id": "a", "name": "A", "folder": ""}]); s = self.with_solver(); s.refresh("a"); s.solve_explain("a", "i1"); self.assertTrue(s.wait_idle()); out = s.solve_list("a"); self.assertEqual((out["noCode"], out["rows"][0]["reasonState"]), (True, "none"))
     def test_solve_list_with_gaps(self):
         """No report yet, one saved before its rows had a place and a title, and an app that is gone."""
         store.save("apps", [{"id": "a", "name": "A"}]); s = self.with_solver(); self.yok.ready.return_value = "Add this app's code folder in Setup."

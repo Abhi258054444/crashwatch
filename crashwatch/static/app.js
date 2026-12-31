@@ -82,7 +82,7 @@ const choosePeriod = period => { closeCrash(); showAll = false; fetchNow('/api/p
 // The dashboard shows only the name of a run's state, so a new step does not rebuild it under the user's hands.
 const seen = () => data && data.message ? { ...data, message: { ...data.message, lines: data.message.lines.map(l => ({ ...l, solve: l.solve && [live(l.solve), runName(l.solve)] })) } } : data;
 function draw(force) {
-  const key = JSON.stringify([seen(), filter, selected(), busy, query, sort, showAll, at, records, waiting, asking, problem]);
+  const key = JSON.stringify([seen(), filter, selected(), busy, query, sort, showAll, at, records, waiting, asking, problem, [...opened]]);
   if (!force && key === drawn) return;
   drawn = key;
   const focus = document.activeElement && document.activeElement.id;
@@ -341,7 +341,7 @@ const live = run => !!run && ['solving', 'question', 'paused', 'ready'].includes
 const runName = run => !run ? '' : run.state === 'approved' && run.text !== 'Fixed' ? 'Finished' : (RUN[run.state] || ['', run.state])[1];
 const runColor = run => (RUN[run.state] || [''])[0];
 // Ticks of each app, a start or stop that waits for its answer for each app, the run whose Stop asks "are you sure", and the last error.
-const ticks = {}, waiting = {};
+const ticks = {}, waiting = {}, opened = new Set(); // the crashes whose reason is open in the list
 let asking = '', problem = null, left = null;
 const picked = () => data.list.rows.filter(x => !x.blocked && (ticks[data.solving] || []).includes(x.id)).map(x => x.id);
 
@@ -377,9 +377,10 @@ function showList(id, list, base, quiet) {
   if (!quiet && old && list.solve && runName(old.solve) !== runName(list.solve)) say(list.title + ': ' + runName(list.solve));
   reloadLater();
 }
+const explaining = () => data.list.rows.some(x => x.reasonState === 'analyzing');
 function reloadLater() {
   clearTimeout(timer);
-  if (view === 'report' && !document.hidden && (data.list.busy || data.list.off || live(data.list.solve))) timer = setTimeout(load, 10000);
+  if (view === 'report' && !document.hidden && (data.list.busy || data.list.off || live(data.list.solve) || explaining())) timer = setTimeout(load, explaining() ? 3000 : 10000);
 }
 async function send(what, body) {
   const app = data.solving;
@@ -443,10 +444,23 @@ function solveRow(x, run) {
   return el('tr', {}, el('td', { cls: 'c-tick' }, el('label', {}, el('input', { type: 'checkbox', id: 'tick-' + x.id, 'data-id': x.id, 'data-blocked': !!x.blocked, 'aria-label': [place, error].filter(Boolean).join(', '), onchange: tick }))),
     el('td', { cls: 'c-crash' }, el('a', { cls: 'row', id: 'o-' + x.id, href: '#app/' + data.solving + '/crash/' + x.id }, place), x.new && el('span', { cls: 'new' }, 'New'), el('p', { title: error }, error),
       x.blocked && el('p', { cls: 'why' }, x.blocked),
+      x.origin === 'debug' && el('p', { cls: 'soft' }, 'From a debug build'),
+      whyRow(x),
       result ? el('div', { cls: 'result' }, el('span', { cls: result[0] }, result[1]), [found.cause, found.note].filter(Boolean).map(t => el('span', {}, t)),
         found.logs && found.logs.length > 0 && [el('span', { cls: 'soft' }, 'Log lines to add:'), el('pre', { tabindex: '0', 'aria-label': 'Log lines to add' }, found.logs.join('\n'))])
         : live(run) && (run.issues || []).includes(x.id) && el('p', { cls: 'why' }, 'In this run')),
     el('td', { cls: 'c-from' }, x.label || KIND[x.kind] || ''), el('td', { cls: 'c-level' }, LEVELS.some(v => v[0] === x.priority) && pill(x.priority)), el('td', { cls: 'c-n' }, unit(x.crashes, 'crash')), el('td', { cls: 'c-n c-users' }, unit(x.users, 'user')));
+}
+function whyRow(x) {
+  const isOpen = opened.has(x.id), app = data.solving;
+  const explain = async again => {
+    try {
+      const list = await api('/api/solve/explain', { app, issue: x.id, again });
+      if (route().solve === app && data.solving === app) showList(app, list, data);
+    } catch (e) { say(e.message); }
+  };
+  return [el('button', { cls: 'why-toggle', id: 'why-' + x.id, 'aria-expanded': String(isOpen), onclick: () => { isOpen ? opened.delete(x.id) : opened.add(x.id); draw(); } }, el('span', { 'aria-hidden': 'true' }, isOpen ? '\u25be' : '\u25b8'), ' What happened and why'),
+    isOpen && el('div', { cls: 'why-text' }, whyText(x, data.list.noCode && codeLine({ none: true }), explain))];
 }
 function tick(e) {
   const id = e.target.dataset.id, now = picked().filter(i => i !== id);
@@ -481,16 +495,20 @@ async function fetchRecords(x, s) {
     if (records.key === key) { records = { key, list }; draw(); }
   } catch (e) { if (records.key === key) { records = { key, list: [], error: e.message }; draw(); } }
 }
-function crashPage(x, s) {
-  setTimeout(() => fetchRecords(x, s));
-  const r = x.reason, all = ordered(s.report), n = all.findIndex(i => i.id === x.id), go = (id, label, to) => el('button', { id, disabled: !to, onclick: () => to && open(to.id) }, label);
-  const ask = (label, again) => el('button', { id: 'x-' + x.id, onclick: () => act('', '/api/explain', { app: s.id, issue: x.id, again }) }, label);
-  const link = /^https:\/\/console\.firebase\.google\.com\//.test(x.uri);
-  const reason = r ? [el('h3', {}, 'What happened'), el('p', { cls: 'lead' }, rich(r.what)), el('h3', {}, 'Why it happened'), el('p', {}, rich(r.why)),
+// Why a crash happened, on its own page and in the list for Solve. `none` tells that the app has no code to explain from.
+function whyText(x, none, explain) {
+  const r = x.reason, ask = (label, again) => el('button', { id: 'x-' + x.id, onclick: () => explain(again) }, label);
+  return r ? [el('h3', {}, 'What happened'), el('p', { cls: 'lead' }, rich(r.what)), el('h3', {}, 'Why it happened'), el('p', {}, rich(r.why)),
     el('div', { cls: 'proof' }, el('span', { cls: r.certainty === 'confirmed' ? 'good' : 'maybe' }, r.certainty === 'confirmed' ? 'Confirmed by code' : 'Likely, not proven'), x.reasonState === 'analyzing' ? el('span', { cls: 'soft' }, 'Analyzing again...') : ask('Explain again', true), el('span', { cls: 'soft' }, 'Explained ' + when(r.savedAt))),
     x.reasonProblem && el('p', { cls: 'soft' }, 'The last try failed, so this is the earlier answer. ' + x.reasonProblem)]
-    : s.code && s.code.none && !x.reason ? [el('h3', {}, 'Why it happened'), el('p', { cls: 'soft' }, codeLine(s.code) + ' Choose the project folder in Setup to get one.')]
+    : none ? [el('h3', {}, 'Why it happened'), el('p', { cls: 'soft' }, none + ' Choose the project folder in Setup to get one.')]
     : [el('h3', {}, 'Why it happened'), x.reasonState === 'analyzing' ? el('p', { cls: 'soft' }, 'Analyzing...') : [x.reasonProblem && el('p', {}, x.reasonProblem), ask(x.reasonState === 'failed' ? 'Try again' : 'Explain this crash', false)]];
+}
+function crashPage(x, s) {
+  setTimeout(() => fetchRecords(x, s));
+  const all = ordered(s.report), n = all.findIndex(i => i.id === x.id), go = (id, label, to) => el('button', { id, disabled: !to, onclick: () => to && open(to.id) }, label);
+  const link = /^https:\/\/console\.firebase\.google\.com\//.test(x.uri);
+  const reason = whyText(x, s.code && s.code.none && codeLine(s.code), again => act('', '/api/explain', { app: s.id, issue: x.id, again }));
   const gap = x.code && indent(x.code.lines);
   const code = x.code && el('div', {}, el('h3', {}, 'App code'), el('p', { cls: 'path' }, x.code.path), x.codeDiffers && el('p', {}, 'This code is a different version from the crash, so the marked line may be wrong.'),
     el('pre', { id: 'code', tabindex: '0', 'aria-label': 'Code around the crash' }, el('code', {}, x.code.lines.map((l, i) => { const line = x.code.start + i; return el('span', { cls: line === x.code.crashLine ? 'line hit' : 'line' }, el('i', {}, String(line)), l.slice(gap) || ' '); }))));
