@@ -66,7 +66,8 @@ def build(app, client, choice="latest", now=None, period="7d"):
         return latest
     if not issues and not totals[-1]["totalUsers"]:
         notices.append({"kind": "wrong_app", "text": "Firebase shows no users at all for this app in 90 days. It may be the wrong app. Check it in Setup."})
-    rows = classify.sort_rows([dict(_row(app, i, e, version), days=[d.get(i["id"], 0) for d in by_day]) for i, e in zip(issues, events)])
+    own = _own_code(app, events)
+    rows = classify.sort_rows([dict(_row(app, i, e, version, own), days=[d.get(i["id"], 0) for d in by_day]) for i, e in zip(issues, events)])
     if app.get("platform") == "ios" and any(e and _unreadable(e[0]) for e in events):
         notices.append({"kind": "dsym", "text": "Some iOS stack traces are not readable. Upload this version's dSYM files to Firebase."})
     return {"choice": choice, "period": period, "version": version, "versions": versions, "totals": totals, "daily": daily, "allVersions": everywhere and everywhere.result(), "rows": rows, "notices": notices,
@@ -82,11 +83,21 @@ def short(app, client, choice, period, now=None):
         total, issues = pool.submit(client.summary, start, now, version), client.issues(start, now, version)
         events = list(pool.map(lambda i: client.events(i["id"], version, start, now), issues))
         total = total.result()
+    own = _own_code(app, events)
     # The message needs only a few of these; Solve lists the rows and writes them into the crash file.
     keep = ("id", "kind", "origin", "firstVersion", "signals", "label", "place", "title", "subtitle", "users", "crashes", "priority", "version",
             "lastVersion", "uri", "file", "line")
-    rows = [{k: v for k, v in _row(app, i, e, version).items() if k in keep} for i, e in zip(issues, events)]
+    rows = [{k: v for k, v in _row(app, i, e, version, own).items() if k in keep} for i, e in zip(issues, events)]
     return {"version": version, "totals": [dict(total, key=period)], "rows": rows, "fetchedAt": now.isoformat()}
+
+
+def _own_code(app, events):
+    """The app's packages or modules. An app that was added without its code may not have named them."""
+    if app.get("ownCode"):
+        return app["ownCode"]
+    if app.get("platform") == "ios":
+        return classify.own_modules([e for found in events for e in found])
+    return None if app.get("folder") == "" else []
 
 
 def _unreadable(event):
@@ -94,9 +105,9 @@ def _unreadable(event):
     return not frame.get("file") and (frame.get("symbol") or "0x").startswith(("0x", "(Missing)", "<"))
 
 
-def _row(app, issue, events, version):
+def _row(app, issue, events, version, own):
     event = events[0] if events else {}
-    source = classify.source(issue, event or None, app.get("ownCode") or [], app.get("platform"))
+    source = classify.source(issue, event or None, own, app.get("platform"))
     frame = event.get("blameFrame") or {}
     limits = dict(classify.DEFAULT_LIMITS, **(app.get("limits") or {}))
     line = int(frame.get("line") or 0)

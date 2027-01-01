@@ -67,10 +67,22 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.svc.log, [("version", "x", "1"), ("edit", "a", "b"), ("edit", None, ""), ("copied", {"x": ["i"]}), ("refresh",), ("period", "90d")])
         self.assertEqual(self.ask("POST", "/api/message/version", {"app": "no"})[0], 404); self.assertEqual(self.ask("POST", "/api/message/copied", {"shown": []})[0], 400)
         self.assertEqual(self.ask("POST", "/api/message/copied", {}, X_CrashWatch_Token="bad")[0], 403)
-    def test_ios_can_be_added_without_code(self):
-        ios = dict(APP, platform="ios", folder="", appId="1:2:ios:3", ownCode=["Notes"], messageName=" N ", note=" n ")
-        self.assertEqual(self.ask("POST", "/api/apps", ios)[0], 200); a = store.load("apps", [])[0]; self.assertEqual((a["folder"], a["messageName"], a["note"]), ("", "N", "n"))
-        s, x, _ = self.ask("POST", "/api/apps", dict(ios, ownCode=[])); self.assertEqual(s, 400); self.assertIn("module", json.loads(x)["error"]); self.assertEqual(self.ask("POST", "/api/apps", dict(APP, folder=""))[0], 400)
+    def test_an_app_can_be_added_without_code(self):
+        for platform in ("ios", "android"):
+            bare = {"name": "N", "projectId": "p", "appId": "1:2:%s:3" % platform, "messageName": " M ", "note": " n "}
+            self.assertEqual(self.ask("POST", "/api/apps", bare)[0], 200); a = store.load("apps", [])[-1]
+            self.assertEqual((a["folder"], a["platform"], a["messageName"], a["note"], a["ownCode"], a["identity"]), ("", platform, "M", "n", [], ""))
+        for key in ("name", "projectId", "appId"): self.assertEqual(self.ask("POST", "/api/apps", dict(bare, **{key: ""}))[0], 400, key)
+        s, x, _ = self.ask("POST", "/api/apps", dict(bare, appId="com.ui.app")); self.assertEqual(s, 400); self.assertIn("App ID", json.loads(x)["error"])
+        self.assertEqual(self.ask("POST", "/api/apps", dict(APP, appId="1:2:android:9", identity=""))[0], 400, "with a folder the package is still needed")
+    def test_adding_without_code_never_drops_a_folder(self):
+        self.ask("POST", "/api/apps", APP); s, x, _ = self.ask("POST", "/api/apps", {"name": "N", "projectId": "p", "appId": APP["appId"]})
+        self.assertEqual(s, 400); self.assertIn("already", json.loads(x)["error"]); self.assertEqual(store.load("apps", [])[0]["folder"], "/tmp")
+    def test_code_can_be_added_later(self):
+        bare = {"name": "N", "projectId": "p", "appId": APP["appId"], "messageName": "M", "note": "n"}; self.ask("POST", "/api/apps", bare)
+        self.assertEqual(self.ask("POST", "/api/apps", dict(bare, name="New", original=APP["appId"]))[0], 200, "it can be edited")
+        self.assertEqual(self.ask("POST", "/api/apps", dict(APP, name="New", messageName="M", note="n", original=APP["appId"]))[0], 200)
+        (a,) = store.load("apps", []); self.assertEqual((a["folder"], a["messageName"], a["note"], a["ownCode"]), ("/tmp", "M", "n", ["com.ui"]))
     def test_save_needs_live_test(self):
         self.refusal = "access"; s, d, _ = self.ask("POST", "/api/apps", APP); self.assertEqual(s, 400); self.assertIn("cannot read", json.loads(d)["error"]); self.assertEqual(store.load("apps", []), [])
         self.refusal = "api_off"; self.assertIn("wait a few minutes", json.loads(self.ask("POST", "/api/apps", APP)[1])["error"])

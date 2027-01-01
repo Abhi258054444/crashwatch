@@ -20,7 +20,7 @@ Then, on the page that opens (http://127.0.0.1:4790/):
 
 1. Click **Set up everything**. It installs Google Cloud CLI if your Mac has none (about 80 MB to download, 470 MB on the disk, only in CrashWatch's own folder), opens the Google sign-in, makes a Google project for CrashWatch if you have none, and turns on the Firebase Crashlytics API in it.
 2. Sign in to Google in the browser tab that opens. Use the account that can see your apps in Crashlytics.
-3. **Add an app** opens. Choose the app's project folder, check the details and save. For an iOS app without its project, click **Add an iOS app without its code**.
+3. **Add an app** opens. Choose the app's project folder, check the details and save. No project on this Mac? Click **Add an app without its code**: you get the numbers and the crash list, and can add the folder later with **Add code folder** in Setup.
 
 If your account may not create a Google project, choose one from the list. If you have none, create a project at https://console.cloud.google.com/projectcreate, enable **Firebase Crashlytics API** in it, and paste its Project ID.
 

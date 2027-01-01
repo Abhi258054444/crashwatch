@@ -39,6 +39,11 @@ class ReportTest(unittest.TestCase):
             f = Fake(); r = report.short(APP, f, "latest", period, NOW); self.assertEqual(f.calls, [(start, NOW, "170.0 (170)")])
             self.assertEqual(f.asked, (start, NOW)); self.assertEqual((r["version"], r["totals"][0]["key"], r["totals"][0]["crashFreeUsers"], r["rows"][0]["id"], r["rows"][0]["origin"]), ("170.0 (170)", period, 99.0, "i0", "")); self.assertNotIn("events", r["rows"][0])
         f = Fake(); self.assertEqual(report.short(APP, f, "168.0 (168)", "90d", NOW)["version"], "168.0 (168)")
+    def test_app_code_is_found_without_a_folder(self):
+        bare = dict(APP, ownCode=[], folder=""); kinds = lambda app, f: {r["rows"][0]["kind"] for r in (report.build(app, f, "latest", NOW), report.short(app, f, "latest", "30d", NOW))}
+        self.assertEqual(kinds(bare, Fake()), {"own"}); self.assertEqual(kinds(dict(bare, folder="/x"), Fake()), {"library"})
+        f = Fake(); f.events = lambda *a: [{"blameFrame": {"library": "1Demo", "file": "A.swift", "line": "3", "symbol": "A.b()", "owner": "DEVELOPER"}, "threads": [{"crashed": True, "frames": [{"library": "1Demo", "symbol": "main", "owner": "DEVELOPER"}]}]}]
+        self.assertEqual(kinds(dict(bare, platform="ios"), f), {"own"})
     def test_short_rows_can_be_listed(self):
         row = report.short(APP, Fake(), "latest", "30d", NOW)["rows"][0]
         for key in ("place", "title", "subtitle", "label", "users", "crashes", "priority", "version", "uri", "file", "line"):
@@ -82,9 +87,9 @@ class ReportTest(unittest.TestCase):
     def test_crash_in_a_system_library(self):
         from tests.test_analyze import THREADS
         event = dict(THREADS, blameFrame={"symbol": "objc_class::realizeIfNeeded()", "library": "libobjc.A.dylib"}, eventTime="2026-12-29T01:00:00Z"); issue = dict(title="[libobjc.A.dylib] objc_class::realizeIfNeeded()", subtitle="EXC", id="i", users=1, crashes=1, signals=[], uri="")
-        row = report._row(dict(APP, platform="ios"), issue, [event], "2 (2)"); self.assertEqual((row["place"], row["library"]), ("objc_class::realizeIfNeeded()", "libobjc.A.dylib")); self.assertEqual(row["events"][0]["own"], [3]); self.assertIn("EditVC.tap()", row["events"][0]["trace"])
+        row = report._row(dict(APP, platform="ios"), issue, [event], "2 (2)", APP["ownCode"]); self.assertEqual((row["place"], row["library"]), ("objc_class::realizeIfNeeded()", "libobjc.A.dylib")); self.assertEqual(row["events"][0]["own"], [3]); self.assertIn("EditVC.tap()", row["events"][0]["trace"])
         self.assertEqual([t["crashed"] for t in row["event"]["threads"]], [True], "the other threads are large and tell nothing")
-        for title, place in (("[QuartzCore] CA::Layer::sublayers()", "CA::Layer::sublayers()"), ("[DemoApp] SavedPhotosVC.swift - SavedPhotosVC.changed(index:)", "SavedPhotosVC.changed(index:)"), ("[A.b] ", "[A.b]"), ("com.ui.Editor.save", "Editor.save"), ("[libobjc.A.dylib] class_createInstance", "class_createInstance")): self.assertEqual(report._row(APP, dict(issue, title=title), [], "")["place"], place, title)
+        for title, place in (("[QuartzCore] CA::Layer::sublayers()", "CA::Layer::sublayers()"), ("[DemoApp] SavedPhotosVC.swift - SavedPhotosVC.changed(index:)", "SavedPhotosVC.changed(index:)"), ("[A.b] ", "[A.b]"), ("com.ui.Editor.save", "Editor.save"), ("[libobjc.A.dylib] class_createInstance", "class_createInstance")): self.assertEqual(report._row(APP, dict(issue, title=title), [], "", APP["ownCode"])["place"], place, title)
     def test_nothing_recorded(self):
         with mock.patch.object(Fake, "events", lambda s, i, version=None, *dates: []): row = report.build(APP, Fake(), "latest", NOW)["rows"][0]
         self.assertEqual((row["events"], row["time"], row["event"]), ([], "", {}))

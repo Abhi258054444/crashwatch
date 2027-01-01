@@ -11,6 +11,26 @@ class ClassifyTest(unittest.TestCase):
     def test_without_event_uses_title_only(self):
         self.assertEqual(c.source({"title": "com.ui.A.b", "subtitle": "java.lang.X"}, None, OWN, "android")["kind"], "own")
         self.assertEqual(c.source({"title": "com.uix.Foo.b", "subtitle": "com.ui.A"}, None, OWN, "android")["kind"], "library")
+    def test_android_crash_while_opening(self):
+        at = lambda *names, **k: dict({"exceptions": [{"frames": [{"symbol": n} for n in names]}]}, **k)
+        o = lambda events, title="com.ui.App.onCreate": c.origin({"title": title, "subtitle": ""}, events, "android")
+        start = at("com.ui.App.onCreate", "android.app.ActivityThread.handleBindApplication", "android.app.ActivityThread.main")
+        screen = at("com.ui.Editor.onCreate", "android.app.ActivityThread.performLaunchActivity", "android.app.ActivityThread.main")
+        self.assertEqual(o([start]), "start"); self.assertEqual(o([start, start]), "start")
+        self.assertEqual(o([screen]), "", "every screen is launched like this, not only the first one"); self.assertEqual(o([start, screen]), ""); self.assertEqual(o([]), "")
+        self.assertEqual(o([at("bin.mt.signature.KillerApplication", "android.app.ActivityThread.handleBindApplication")]), "mod")
+    def test_own_modules_come_from_the_crashes(self):
+        frame = lambda lib, sym="x", owner="DEVELOPER", file="": {"library": lib, "symbol": sym, "owner": owner, "file": file}
+        ev = lambda *frames, blame=None: {"threads": [{"frames": list(frames)}], "blameFrame": blame or {}}
+        self.assertEqual(c.own_modules([ev(frame("UIKitCore", owner="PLATFORM"), frame("1Demo", "main")), {}]), ["1Demo"])
+        self.assertEqual(c.own_modules([ev(frame("Demo.debug.dylib", "main"))]), ["Demo"])
+        self.assertEqual(c.own_modules([ev(blame=frame("Demo", file="A.swift"))]), ["Demo"], "a crash outside the main thread")
+        self.assertEqual(c.own_modules([ev(blame=frame("Lottie", file="A.swift")), ev(blame=frame("UIKitCore", file="<compiler-generated>"))]), [])
+        self.assertEqual(c.own_modules([]), [])
+    def test_unknown_android_code_is_the_apps_when_it_gave_no_packages(self):
+        kind = lambda symbol, own: c.source({}, {"blameFrame": {"symbol": symbol}}, own, "android")["kind"]
+        self.assertEqual([kind(s, None) for s in ("com.ui.A.b", "androidx.a.B.c", "android.view.View.x", "nativeCall")], ["own", "library", "system", "system"])
+        self.assertEqual(kind("com.other.A.b", ["com.ui"]), "library"); self.assertEqual(kind("com.other.A.b", []), "library")
     def test_origin(self):
         o = lambda title="com.ui.A", sub="", events=(), platform="android": c.origin({"title": title, "subtitle": sub}, list(events), platform)
         fr = lambda s, lib="": {"threads": [{"frames": [{"symbol": s, "library": lib}]}]}

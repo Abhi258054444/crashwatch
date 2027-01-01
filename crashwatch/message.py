@@ -3,6 +3,7 @@ import datetime
 
 NAMES = {"mod": "mod apk", "debug": "debug build", "maybe_mod": "probably mod apk"}
 LIMITS = ((99.0, "HIGH"), (99.25, "MEDIUM"), (99.5, "LOW"))
+OPENING_USERS = 3  # so many users with a crash while the app opens make it High
 WORDS = {"HIGH": "High impact", "MEDIUM": "Medium impact", "LOW": "Low impact"}
 PERIODS = {"24h": "last 24 hours", "7d": "last 7 days", "30d": "last 30 days", "90d": "last 90 days"}
 ORDER = {"ios": 0, "android": 1}
@@ -47,22 +48,32 @@ def _group(row):
 def impact(rows, new, free, crashes):
     if not rows:
         return ("UNKNOWN", "The crashes are in issues that are closed or muted in Firebase") if crashes else ("NONE", "No crashes")
-    own, opening = [r for r in rows if _in_app(r)], sum(r.get("origin") == "start" for r in rows)
-    if not own and not opening:
-        kinds = {_group(r) or r.get("kind") for r in rows}
-        texts = {"debug build": "All crashes are from debug builds", "mod apk": "All crashes are from mod APKs", "system": "All crashes are in the phone's system",
-                 "library": "All crashes are in libraries"}
-        return "LOW", texts.get(kinds.pop(), "No crash is in app code") if len(kinds) == 1 else "No crash is in app code"
-    fresh = [r for r in own if r["id"] in new]
-    many = lambda n: "crash" if n == 1 else "crashes"
-    if opening:  # nobody can use the app then, whoever's code it is
-        return "HIGH", "%d %s while the app is opening" % (opening, many(opening))
-    maybe = sum(r.get("origin") == "maybe_mod" for r in own)
-    found = "%d new %s in app code" % (len(fresh), many(len(fresh))) if fresh else "Only old crashes in app code"
-    found += ", %d probably from a mod APK" % maybe if maybe else ""
+    origins = {r.get("origin") for r in rows}
+    if origins <= {"debug", "mod"}:  # not the users of the real app
+        return "LOW", "All crashes are from " + " and ".join(name for o, name in (("debug", "debug builds"), ("mod", "mod APKs")) if o in origins)
+    opening = [r for r in rows if r.get("origin") == "start"]
+    while_opening = "%d %s while the app is opening" % (len(opening), "crash" if len(opening) == 1 else "crashes")
+    if sum(r.get("users") or 0 for r in opening) >= OPENING_USERS:  # they cannot use the app, whoever's code it is
+        return "HIGH", while_opening
+    found = while_opening if opening else _found(rows, new)
     if free is None:
         return "UNKNOWN", found + ", but Firebase gives no crash-free number"
-    return next((name for limit, name in LIMITS if free < limit), "OK"), "%s, %.2f%% crash-free users" % (found, free)
+    level = next((name for limit, name in LIMITS if free < limit), "OK")
+    if opening and level != "HIGH":
+        level = "MEDIUM"
+    return level, "%s, %.2f%% crash-free users" % (found, free)
+
+
+def _found(rows, new):
+    """Whose code the crashes are in, in words."""
+    own = [r for r in rows if _in_app(r)]
+    if not own:
+        kinds = {_group(r) or r.get("kind") for r in rows}
+        texts = {"system": "All crashes are in the phone's system", "library": "All crashes are in libraries"}
+        return texts.get(kinds.pop(), "No crash is in app code") if len(kinds) == 1 else "No crash is in app code"
+    fresh, maybe = sum(r["id"] in new for r in own), sum(r.get("origin") == "maybe_mod" for r in own)
+    found = "%d new %s in app code" % (fresh, "crash" if fresh == 1 else "crashes") if fresh else "Only old crashes in app code"
+    return found + (", %d probably from a mod APK" % maybe if maybe else "")
 
 
 def _detail(rows, new):

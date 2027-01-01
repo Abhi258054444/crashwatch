@@ -665,7 +665,7 @@ function crashPage(x, s) {
       versions(x) && number(versions(x), versions(x).includes(' to ') ? 'versions' : 'version'), el('span', {}, x.label), x.isNew && el('span', { cls: 'new' }, 'New today')),
     run ? runCard(run, s.id, { more: [found && el('div', { cls: 'result' }, resultText(found)), follow], stop: () => sendFrom(s.id, x.id, 'stop', {}) }) : follow && el('section', { cls: 'card', 'aria-label': 'Solved before' }, follow),
     none && el('section', { cls: 'card add-code' }, el('div', {}, el('strong', {}, 'Add this app\'s code folder to explain and solve its crashes.'), el('p', { cls: 'soft' }, 'CrashWatch only has its numbers from Firebase.')),
-      el('button', { id: 'add-code', cls: 'primary', onclick: () => { clearTimeout(timer); view = 'setup'; drawn = ''; drawBar(); appForm(app); scrollTo(0, 0); $('folder').focus(); } }, 'Add code folder')),
+      el('button', { id: 'add-code', cls: 'primary', onclick: () => { clearTimeout(timer); view = 'setup'; drawn = ''; drawBar(); addCode(app); } }, 'Add code folder')),
     none && !x.reason ? el('div', { cls: 'lay' }, record(x, s), side) : [el('div', { cls: 'lay' }, el('section', { cls: 'card reason' }, el('div', {}, reason), code), side), record(x, s)]);
 }
 const tabs = (label, list, now, pickTab) => el('div', { cls: 'tabs', role: 'tablist', 'aria-label': label }, list.map(([id, ...text]) => el('button', { id: 't-' + id, role: 'tab', 'aria-selected': String(id === now), onclick: () => pickTab(id) }, text)));
@@ -799,7 +799,7 @@ async function showSetup() {
   const left = el('div', {}), right = el('div', {}); box.append(el('h2', {}, first ? 'Set up CrashWatch' : 'Setup'));
   if (first) { box.className = 'setup first'; box.append(quickBox(st)); left.hidden = !data.apps.length && !data.ready; box.append(left); box.append(el('details', { id: 'manual' }, el('summary', {}, 'Do it step by step'), right)); } else box.append(left, right);
   left.append(el('h3', {}, 'Your apps'));
-  if (data.apps.length) left.append(...data.apps.map(a => el('div', { cls: 'appcard' }, el('div', {}, el('strong', {}, a.name), el('span', { cls: 'soft' }, a.identity + (a.folder ? ', reads ' + (a.branch || 'master') : ', iOS, without its code'))), el('button', { onclick: () => appForm(a) }, 'Edit'), ' ',
+  if (data.apps.length) left.append(...data.apps.map(a => el('div', { cls: 'appcard' }, el('div', {}, el('strong', {}, a.name), el('span', { cls: 'soft' }, a.folder ? a.identity + ', reads ' + (a.branch || 'master') : (a.platform === 'ios' ? 'iOS' : 'Android') + ', without its code')), !a.folder && el('button', { onclick: () => addCode(a) }, 'Add code folder'), el('button', { onclick: () => appForm(a) }, 'Edit'), ' ',
     el('button', { onclick: e => { if (e.target.dataset.sure) return api('/api/apps/remove', { app: a.id }).then(load).then(showSetup).catch(x => say(x.message)); e.target.dataset.sure = 1; e.target.textContent = 'Remove ' + a.name + '?'; } }, 'Remove'))));
   left.append(el('div', { cls: 'actions' }, el('button', { cls: data.ready && 'primary', id: 'add', disabled: !data.ready, onclick: () => appForm() }, 'Add an app'), !data.ready && el('span', { cls: 'soft' }, 'Finish the connection steps first.')));
   right.append(el('h3', {}, 'Connection'), result,
@@ -852,24 +852,42 @@ function quickBox(st) {
   return box;
 }
 const LIMITS = [['highUsers', 'High: users'], ['highCrashes', 'High: crashes'], ['highSignalUsers', 'High: users, for early or returning crashes'], ['mediumUsers', 'Medium: users'], ['mediumCrashes', 'Medium: crashes']];
+// For an app that was added without its code.
+function addCode(app) { appForm(app); scrollTo(0, 0); $('folder').focus(); }
+const PLATFORMS = { ios: 'iOS', android: 'Android' };
 function appForm(app) {
   const folder = el('input', { id: 'folder', value: app ? app.folder : '', autocomplete: 'off' }), rest = el('div', {}), title = app ? 'Edit ' + app.name : 'Add an app';
   const find = async () => {
     rest.replaceChildren(el('p', {}, 'Looking in the project...'));
     try {
       const r = await api('/api/detect', { folder: folder.value });
-      const all = r.candidates.map(c => ({ ...c, platform: r.platform, branch: r.branch }));
+      let all = r.candidates.map(c => ({ ...c, platform: r.platform, branch: r.branch }));
+      if (app) { // only the details of the code come from the folder; the App ID tells which app is meant
+        const same = all.find(c => c.appId === app.appId);
+        if (!same) return rest.replaceChildren(el('div', { cls: 'notice bad', role: 'alert' }, 'This project does not have the app ' + app.name + ' (' + PLATFORMS[app.platform] + '). Choose another folder. Nothing was changed.'));
+        all = [{ ...app, branch: same.branch, identity: same.identity, variant: same.variant, ownCode: same.ownCode.length ? same.ownCode : app.ownCode }];
+      }
       const choose = i => rest.replaceChildren(all.length > 1 ? el('div', { cls: 'which' }, el('label', { for: 'which' }, 'This project has ' + all.length + ' apps. Choose one'),
         pick('which', 'App', all.map((c, n) => [String(n), c.name + ' (' + c.identity + (c.variant ? ', ' + c.variant : '') + ')']), String(i), v => choose(+v))) : '', fields(all[i]));
       choose(0);
-    } catch (e) { rest.replaceChildren(el('div', { cls: 'notice bad' }, e.message), el('p', {}, 'You can also enter the details yourself.'), fields({ platform: 'android', name: '', identity: '', projectId: '', appId: '', ownCode: [] })); }
+    } catch (e) { rest.replaceChildren(el('div', { cls: 'notice bad', role: 'alert' }, e.message), ...app ? [] : [el('p', {}, 'You can also enter the details yourself.'), fields({ platform: 'android', name: '', identity: '', projectId: '', appId: '', ownCode: [] })]); }
   };
-  const fields = c => {
-    const inputs = {}, text = (key, label, value) => { inputs[key] = el('input', { id: key, value: value || '', autocomplete: 'off' }); return el('div', {}, el('label', { for: key }, label), inputs[key]); };
+  const fields = (c, bare) => { // bare: without the code, so nothing about it is asked
+    const inputs = {}, text = (key, label, value, hint) => { inputs[key] = el('input', { id: key, value: value || '', autocomplete: 'off' }); if (hint) inputs[key].setAttribute('aria-describedby', key + '-hint'); return el('div', {}, el('label', { for: key }, label), inputs[key], hint && el('p', { id: key + '-hint', cls: 'soft' }, hint)); };
     const platform = pick('platform', 'Platform', [['android', 'Android'], ['ios', 'iOS']], c.platform, () => {}), limits = { ...data.limits, ...c.limits }, error = el('div', {}), boxes = {};
+    const own = (label, hint) => text('ownCode', label, (c.ownCode || []).join(', '), hint), message = () => [text('messageName', 'Name in the message', c.messageName || c.name), text('note', 'Note in the message (optional)', c.note)];
+    const numbers = () => el('div', { cls: 'limits' }, LIMITS.flatMap(([k, l]) => [el('label', { for: k }, l), boxes[k] = el('input', { id: k, type: 'number', min: 1, value: limits[k] })]));
+    const shortForm = () => [text('name', 'App name', c.name), text('projectId', 'Firebase project', c.projectId, 'The Project ID, for example my-app-1234.'), text('appId', 'Firebase App ID', c.appId, 'For example 1:1234567890:ios:abc123.'),
+      el('p', { cls: 'soft wide' }, 'Find both in Firebase, under Project settings, General. The App ID is in the part Your apps.'),
+      el('details', { id: 'app-options' }, el('summary', {}, 'More options'), el('div', { cls: 'app-options' }, message(), own('App code (optional)', 'Android packages, for example com.ui, com.core, or the Xcode target name. Empty: CrashWatch finds it in the crashes.'), el('h3', {}, 'Priority limits (for the chosen period)'), numbers()))];
+    const fullForm = () => [text('name', 'App name', c.name), message(), text('branch', 'Branch to read code from', c.branch || 'master'), text('identity', c.platform === 'ios' ? 'Bundle ID' : 'Package', c.identity),
+      el('div', {}, el('label', { for: 'platform' }, 'Platform'), platform), text('projectId', 'Firebase project', c.projectId), text('appId', 'Firebase App ID', c.appId),
+      own(c.platform === 'ios' ? 'App module (Xcode target name)' : 'App code packages, separated by commas'), el('details', {}, el('summary', {}, 'Priority limits (for the chosen period)'), numbers())];
     const form = el('form', { onsubmit: async e => {
-      e.preventDefault(); save.disabled = true; save.textContent = 'Testing the connection...'; error.replaceChildren();
-      const body = { platform: platform.value, folder: folder.value, variant: c.variant || '', original: app ? app.id : '', limits: {} };
+      e.preventDefault();
+      if (bare && folder.value.trim()) return find(); // a folder was typed in, so its details come first
+      save.disabled = true; save.textContent = 'Testing the connection...'; error.replaceChildren();
+      const body = { platform: bare ? c.platform : platform.value, folder: folder.value, variant: c.variant || '', original: app ? app.id : '', limits: {}, ...bare && { identity: c.identity, branch: c.branch } };
       for (const k in inputs) body[k] = inputs[k].value;
       body.ownCode = body.ownCode.split(',');
       for (const k in boxes) body.limits[k] = boxes[k].value;
@@ -879,10 +897,7 @@ function appForm(app) {
         say(r.check.release ? 'Saved. Latest release found: ' + r.check.release : 'Saved. Firebase lists no release version yet.'); load();
       } catch (x) { error.replaceChildren(el('div', { cls: 'notice bad' }, x.message)); }
       save.disabled = false; save.textContent = 'Save app';
-    } }, text('name', 'App name', c.name), text('messageName', 'Name in the message', c.messageName || c.name), text('note', 'Note in the message (optional)', c.note), text('branch', 'Branch to read code from', c.branch || 'master'), text('identity', c.platform === 'ios' ? 'Bundle ID' : 'Package', c.identity),
-    el('div', {}, el('label', { for: 'platform' }, 'Platform'), platform), text('projectId', 'Firebase project', c.projectId), text('appId', 'Firebase App ID', c.appId),
-    text('ownCode', c.platform === 'ios' ? 'App module (Xcode target name)' : 'App code packages, separated by commas', (c.ownCode || []).join(', ')),
-    el('details', {}, el('summary', {}, 'Priority limits (for the chosen period)'), el('div', { cls: 'limits' }, LIMITS.flatMap(([k, l]) => [el('label', { for: k }, l), boxes[k] = el('input', { id: k, type: 'number', min: 1, value: limits[k] })]))), error);
+    } }, ...bare ? shortForm() : fullForm(), error);
     error.className = 'wide';
     const save = el('button', { cls: 'primary', type: 'submit' }, 'Save app');
     form.append(el('div', { cls: 'actions wide' }, save, el('button', { type: 'button', onclick: showSetup }, 'Cancel')));
@@ -891,8 +906,8 @@ function appForm(app) {
   main.replaceChildren(el('div', { cls: 'addapp' }, el('h2', {}, title), el('p', {}, 'Choose the project folder. CrashWatch only reads it and never changes it.'),
     el('label', { for: 'folder' }, 'Project folder'), el('div', { cls: 'pair' }, folder, el('button', { onclick: async () => { try { const r = await api('/api/choose-folder', {}); if (r.folder) { folder.value = r.folder; find(); } } catch (e) { say(e.message); } } }, 'Choose...'),
       el('button', { onclick: find }, 'Find details')),
-    !app && el('p', { cls: 'soft no-code' }, 'No iOS project on this Mac? ', el('button', { id: 'no-code', type: 'button', onclick: () => { folder.value = ''; rest.replaceChildren(fields({ platform: 'ios', name: '', identity: '', projectId: '', appId: '', ownCode: [] })); } }, 'Add an iOS app without its code')), rest));
-  if (app) rest.replaceChildren(fields(app));
+    !app && el('p', { cls: 'soft no-code' }, 'No project on this Mac? ', el('button', { id: 'no-code', type: 'button', onclick: () => { folder.value = ''; rest.replaceChildren(fields({ name: '', projectId: '', appId: '', ownCode: [] }, true)); $('name').focus(); } }, 'Add an app without its code')), rest));
+  if (app) rest.replaceChildren(fields(app, !app.folder));
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); else if (route().solve || route().tracking) clearTimeout(timer); });
 load();

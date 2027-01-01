@@ -17,19 +17,33 @@ class MessageTest(unittest.TestCase):
     def test_old_app_crashes_use_the_limits(self):
         for free, want in ((98.99, "HIGH"), (99.0, "MEDIUM"), (99.2499, "MEDIUM"), (99.25, "LOW"), (99.4999, "LOW"), (99.5, "OK"), (100, "OK"), (None, "UNKNOWN")):
             self.assertEqual(line([row("1")], free, {"1": "2026-12-29"})["impact"], want, free)
-    def test_other_code_is_low(self):
-        x = line([row("1", "system"), row("2", "system", first="1.0")], 90); self.assertEqual((x["impact"], x["text"].split("\n")[1]), ("LOW", "Have 1 new and 1 old system crash, Low impact (Crash-free user 90.00 %)")); self.assertIn(": Done", x["text"])
+    def test_other_code_has_its_own_words(self):
+        x = line([row("1", "system"), row("2", "system", first="1.0")], 90); self.assertEqual((x["impact"], x["text"].split("\n")[1]), ("HIGH", "Have 1 new and 1 old system crash, High impact (Crash-free user 90.00 %)")); self.assertNotIn("Done", x["text"])
         self.assertIn("1 new library crash", line([row("1", "library")], 90)["text"]); self.assertIn("2 new crash", line([row("1", "library"), row("2", "system")], 90)["text"])
     def test_mod_and_debug_builds(self):
         x = line([row("1", origin="mod"), row("2", first="1.0")], 99.87, {"2": ""}); self.assertEqual(x["text"].split("\n")[1], "Have 1 old crash, 1 mod apk crash (Crash-free user 99.87 %)"); self.assertEqual(x["impact"], "OK")
         x = line([row(str(n), origin="debug") for n in range(4)], 98.78, app=I, version="2.22 (2.22.4)"); self.assertEqual((x["impact"], x["text"]), ("LOW", "DemoApp (iOS) (2.22) : Done\nHave 4 debug build crash, Low impact (Crash-free user 98.78 %)"))
         x = line([row("1", origin="maybe_mod")]); self.assertEqual(x["impact"], "OK"); self.assertIn("probably", x["why"])
         self.assertIn("1 probably mod apk crash", line([row("1", "library", origin="maybe_mod")])["text"])
-    def test_crash_while_opening_is_always_high(self):
-        rows = [row("1", "system", origin="start"), row("2", "system", first="1.0", origin="start")]
-        x = line(rows, 99.98, {"1": "", "2": ""}); self.assertEqual((x["impact"], x["why"]), ("HIGH", "2 crashes while the app is opening")); self.assertEqual(x["text"].split("\n")[1], "Have 2 old app opening crash, High impact (Crash-free user 99.98 %)"); self.assertNotIn("Done", x["text"])
-        self.assertEqual(line(rows[:1] + [row("3", "system")], 99.98)["text"].split("\n")[1], "Have 2 new crash, High impact (Crash-free user 99.98 %)")
-        x = line([row("1", "system", origin="start"), row("4")]); self.assertEqual((x["impact"], x["why"]), ("HIGH", "1 crash while the app is opening"))
+    def test_crash_while_opening_is_high_from_three_users(self):
+        rows = [row("1", "system", origin="start", users=2), row("2", "system", first="1.0", origin="start", users=1)]
+        x = line(rows, 99.98, {"1": "", "2": ""}); self.assertEqual((x["impact"], x["why"]), ("HIGH", "2 crashes while the app is opening")); self.assertEqual(x["text"].split("\n")[1], "Have 2 old app opening crash, High impact (Crash-free user 99.98 %)")
+        self.assertEqual(line([row("1", origin="start", users=3)], None)["impact"], "HIGH")
+    def test_crash_while_opening_is_at_least_medium_for_fewer_users(self):
+        for free, want in ((98.9, "HIGH"), (99.1, "MEDIUM"), (99.3, "MEDIUM"), (99.98, "MEDIUM"), (None, "UNKNOWN")):
+            self.assertEqual(line([row("1", "system", origin="start", users=2), row("2")], free)["impact"], want, free)
+        self.assertEqual(line([row("1", "system", origin="start", users=1)], 99.98)["why"], "1 crash while the app is opening, 99.98% crash-free users")
+        self.assertEqual(line([row("1", origin="start")], 99.98)["impact"], "MEDIUM", "a saved crash without its users")
+    def test_percentage_counts_for_libraries_and_the_system_too(self):
+        for kind in ("system", "library"):
+            for free, want in ((97.0, "HIGH"), (99.1, "MEDIUM"), (99.3, "LOW"), (99.5, "OK"), (None, "UNKNOWN")): self.assertEqual(line([row("1", kind)], free)["impact"], want, (kind, free))
+        self.assertEqual(line([row("1", "system")], 97.0)["why"], "All crashes are in the phone's system, 97.00% crash-free users")
+        self.assertEqual(line([row("1", "system"), row("2", "library")], 97.0)["why"], "No crash is in app code, 97.00% crash-free users")
+        self.assertEqual(line([row("1", origin="debug"), row("2", "library")], 97.0)["impact"], "HIGH")
+    def test_debug_builds_and_mod_apks_stay_low(self):
+        for rows in ([row("1", origin="debug")], [row("1", origin="mod"), row("2", "library", origin="mod")], [row("1", origin="mod"), row("2", origin="debug")]):
+            for free in (90, 99.9, None): self.assertEqual(line(rows, free)["impact"], "LOW", (rows, free))
+        self.assertEqual(line([row("1", origin="mod"), row("2", origin="debug")], 90)["why"], "All crashes are from debug builds and mod APKs")
     def test_impact_is_written_only_when_there_is_one(self):
         self.assertIn("Medium impact", line([row("1")], 99.1, {"1": ""})["text"]); self.assertNotIn("impact", line([row("1")], 99.9, {"1": ""})["text"]); self.assertNotIn("impact", line([])["text"])
     def test_no_crashes_and_closed_issues(self):

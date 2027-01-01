@@ -3,6 +3,7 @@ import datetime
 import hmac
 import json
 import os
+import re
 import secrets
 import subprocess
 import threading
@@ -45,12 +46,18 @@ def pick_folder():
 
 
 def clean_app(body):
-    app = {}
-    for key, label in (("name", "app name"), ("folder", "project folder"), ("projectId", "Firebase project"), ("appId", "Firebase App ID"),
-                       ("identity", "package or bundle ID"), ("platform", "platform")):
-        app[key] = str(body.get(key) or "").strip()
-        if not app[key] and not (key == "folder" and body.get("platform") == "ios"):
+    app = {key: str(body.get(key) or "").strip() for key in ("name", "folder", "projectId", "appId", "identity", "platform")}
+    needed = [("name", "app name"), ("projectId", "Firebase project"), ("appId", "Firebase App ID")]
+    if app["folder"]:
+        needed += [("identity", "package or bundle ID"), ("platform", "platform")]
+    for key, label in needed:
+        if not app[key]:
             raise BadRequest("Enter the %s." % label)
+    if not app["folder"]:  # without the code, the App ID is the only thing that tells the platform
+        found = re.fullmatch(r"\d+:\d+:(android|ios):\w+", app["appId"])
+        if not found:
+            raise BadRequest("This is not a Firebase App ID of an Android or iOS app. It looks like 1:1234567890:ios:abc123.")
+        app["platform"] = found.group(1)
     if app["platform"] not in ("android", "ios"):
         raise BadRequest("The platform must be Android or iOS.")
     for key in ("messageName", "note"):
@@ -58,8 +65,6 @@ def clean_app(body):
     app["branch"] = str(body.get("branch") or "master").strip()
     app["variant"] = str(body.get("variant") or "")
     app["ownCode"] = [str(p).strip() for p in body.get("ownCode") or [] if str(p).strip()]
-    if app["platform"] == "ios" and not app["folder"] and not app["ownCode"]:
-        raise BadRequest("Enter the app's module name. It is usually the name of the Xcode target.")
     try:
         app["limits"] = {k: max(1, int((body.get("limits") or {}).get(k, v))) for k, v in DEFAULT_LIMITS.items()}
     except (TypeError, ValueError, AttributeError):
@@ -147,12 +152,13 @@ def make(service, port=PORT, check=live_check, setup=None):
         app, quota = clean_app(body), store.load("setup", {}).get("quotaProject", "")
         if not quota:
             raise BadRequest("Finish Google setup first.")
+        original = str(body.get("original") or "")
+        if not app["folder"] and not original and any(a["id"] == app["id"] for a in service.apps()):
+            raise BadRequest("This app is already in your list. Use Edit there to change it.")
         try:
             result = check(app, quota)
         except FirebaseError as e:
             raise BadRequest(str(e) + (" If you turned it on just now, wait a few minutes, then save again." if e.kind == "api_off" else "")) from None
-
-        original = str(body.get("original") or "")
 
         def put(apps):
             at = next((i for i, a in enumerate(apps) if a["id"] in (app["id"], original)), len(apps))
